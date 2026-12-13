@@ -33,11 +33,10 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class ForgeEventHandlers {
-
-    public static boolean debug = false;
 
     public static boolean loaded = false;
 
@@ -59,6 +58,7 @@ public class ForgeEventHandlers {
     @SubscribeEvent
     public void onServerStopping(ServerStoppedEvent event) {
         loaded = false;
+        SpawnDebug.setEnabled(false);
     }
 
     @SubscribeEvent
@@ -68,7 +68,6 @@ public class ForgeEventHandlers {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onEntityJoinWorld(EntityJoinLevelEvent event) {
-        int i = 0;
         if (!(event.getEntity() instanceof LivingEntity)) {
             return;
         }
@@ -90,35 +89,45 @@ public class ForgeEventHandlers {
 
 
         boolean firstJoin = FirstJoinTracker.beginJoin(event.loadedFromDisk(), event.getEntity().entityTags());
-        for (SpawnRule rule : RulesManager.getFilteredRules(event.getLevel(), SpawnWhen.ONJOIN)) {
+        List<SpawnRule> rules = RulesManager.getFilteredRules(event.getLevel(), SpawnWhen.ONJOIN);
+        SpawnDebug debug = SpawnDebug.current();
+        if (debug != null) {
+            SpawnTrace trace = debug.begin(event, rules);
+            trace.evaluate(rule -> rule.match(event, firstJoin, trace), rule -> {
+                InControl.setup.getLogger().info("Join Rule {}: {} entity: {} y: {}", rule.getRuleNumber(), rule.getResult(),
+                        event.getEntity().getName(), event.getEntity().blockPosition().getY());
+                applyJoinRule(event, rule);
+            });
+            debug.join(event, firstJoin, trace);
+            return;
+        }
+
+        for (SpawnRule rule : rules) {
             if (rule.match(event, firstJoin)) {
-                ICResult result = rule.getResult();
-                if (debug) {
-                    InControl.setup.getLogger().log(org.apache.logging.log4j.Level.INFO, "Join Rule " + i + ": " + result
-                            + " entity: " + event.getEntity().getName()
-                            + " y: " + event.getEntity().blockPosition().getY());
-                }
-                switch (result) {
-                    case ALLOW:
-                    case DEFAULT:
-                        Statistics.addSpawnStat(i, false);
-                        rule.action(event);
-                        break;
-                    case DENY:
-                        Statistics.addSpawnStat(i, true);
-                        event.setCanceled(true);
-                        break;
-                    case DENY_WITH_ACTIONS:
-                        Statistics.addSpawnStat(i, true);
-                        rule.action(event);
-                        event.setCanceled(true);
-                        break;
-                }
+                applyJoinRule(event, rule);
                 if (!rule.isDoContinue()) {
                     return;
                 }
             }
-            i++;
+        }
+    }
+
+    private static void applyJoinRule(EntityJoinLevelEvent event, SpawnRule rule) {
+        switch (rule.getResult()) {
+            case ALLOW:
+            case DEFAULT:
+                Statistics.addSpawnStat(rule.getIndex(), false);
+                rule.action(event);
+                break;
+            case DENY:
+                Statistics.addSpawnStat(rule.getIndex(), true);
+                event.setCanceled(true);
+                break;
+            case DENY_WITH_ACTIONS:
+                Statistics.addSpawnStat(rule.getIndex(), true);
+                rule.action(event);
+                event.setCanceled(true);
+                break;
         }
     }
 
@@ -140,6 +149,10 @@ public class ForgeEventHandlers {
         }
         if (event.getLevel().isClientSide()) {
             return;
+        }
+        SpawnDebug debug = SpawnDebug.current();
+        if (debug != null && event.getEntity().getRemovalReason() != null && event.getEntity().getRemovalReason().shouldDestroy()) {
+            debug.remove(event.getEntity());
         }
         InControl.setup.cache.removeMob(event.getLevel(), event.getEntity());
     }
@@ -165,102 +178,116 @@ public class ForgeEventHandlers {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onEntitySpawnEvent(FinalizeSpawnEvent event) {
-        int i = 0;
-        for (SpawnRule rule : RulesManager.getFilteredRules(event.getEntity().level(), SpawnWhen.FINALIZE)) {
+        List<SpawnRule> rules = RulesManager.getFilteredRules(event.getEntity().level(), SpawnWhen.FINALIZE);
+        SpawnDebug debug = SpawnDebug.current();
+        if (debug != null) {
+            SpawnTrace trace = debug.begin(event, event.getSpawnType(), rules);
+            trace.evaluate(rule -> rule.match(event, trace), rule -> {
+                logSpawnRule("Finalize", event, rule);
+                applyFinalizeRule(event, rule);
+            });
+            debug.finalizeSpawn(event, trace);
+            return;
+        }
+
+        for (SpawnRule rule : rules) {
             if (rule.match(event)) {
-                ICResult result = rule.getResult();
-                if (debug) {
-                    Holder<Biome> biome = event.getLevel().getBiome(new BlockPos((int) event.getX(), (int) event.getY(), (int) event.getZ()));
-                    String biomeId = Tools.getBiomeId(biome);
-                    InControl.setup.getLogger().log(org.apache.logging.log4j.Level.INFO, "Finalize Rule " + i + ": " + result
-                            + " entity: " + event.getEntity().getName()
-                            + " y: " + event.getY()
-                            + " biome: " + biomeId);
-                }
-                switch (result) {
-                    case ALLOW:
-                        // We perform the actions but don't allow the default finalize to occur
-                        rule.action(event);
-                        event.setCanceled(true);
-                        break;
-                    case DEFAULT:
-                        // We perform the actions and also allow the default finalize to occur
-                        rule.action(event);
-                        break;
-                    case DENY:
-                        // We cancel the event and also the spawn
-                        event.setCanceled(true);
-                        event.setSpawnCancelled(true);
-                        break;
-                    case DENY_WITH_ACTIONS:
-                        // We cancel the event and also the spawn but allow actions
-                        rule.action(event);
-                        event.setCanceled(true);
-                        event.setSpawnCancelled(true);
-                        break;
-                }
+                applyFinalizeRule(event, rule);
                 if (!rule.isDoContinue()) {
                     return;
                 }
             }
-            i++;
+        }
+    }
+
+    private static void logSpawnRule(String stage, MobSpawnEvent event, SpawnRule rule) {
+        BlockPos pos = new BlockPos((int) event.getX(), (int) event.getY(), (int) event.getZ());
+        InControl.setup.getLogger().info("{} Rule {}: {} entity: {} y: {} biome: {}", stage, rule.getRuleNumber(), rule.getResult(),
+                event.getEntity().getName(), event.getY(), Tools.getBiomeId(event.getLevel().getBiome(pos)));
+    }
+
+    private static void applyFinalizeRule(FinalizeSpawnEvent event, SpawnRule rule) {
+        switch (rule.getResult()) {
+            case ALLOW:
+                // We perform the actions but don't allow the default finalize to occur
+                rule.action(event);
+                event.setCanceled(true);
+                break;
+            case DEFAULT:
+                // We perform the actions and also allow the default finalize to occur
+                rule.action(event);
+                break;
+            case DENY:
+                // We cancel the event and also the spawn
+                event.setCanceled(true);
+                event.setSpawnCancelled(true);
+                break;
+            case DENY_WITH_ACTIONS:
+                // We cancel the event and also the spawn but allow actions
+                rule.action(event);
+                event.setCanceled(true);
+                event.setSpawnCancelled(true);
+                break;
         }
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onPositionCheck(MobSpawnEvent.PositionCheck event) {
-        int i = 0;
-        for (SpawnRule rule : RulesManager.getFilteredRules(event.getEntity().level(), SpawnWhen.POSITION)) {
-            if (rule.match(event)) {
-                ICResult result = rule.getResult();
-                if (debug) {
-                    Holder<Biome> biome = event.getLevel().getBiome(new BlockPos((int) event.getX(), (int) event.getY(), (int) event.getZ()));
-                    String biomeId = Tools.getBiomeId(biome);
-                    InControl.setup.getLogger().log(org.apache.logging.log4j.Level.INFO, "Position Rule " + i + ": " + result
-                            + " entity: " + event.getEntity().getName()
-                            + " y: " + event.getY()
-                            + " biome: " + biomeId);
-                }
-                switch (result) {
-                    case ALLOW:
-                        event.setResult(MobSpawnEvent.PositionCheck.Result.SUCCEED);
-                        Statistics.addSpawnStat(i, false);
-                        rule.action(event);
-                        break;
-                    case DEFAULT:
-                        event.setResult(MobSpawnEvent.PositionCheck.Result.DEFAULT);
-                        Statistics.addSpawnStat(i, false);
-                        rule.action(event);
-                        break;
-                    case DENY:
-                        event.setResult(MobSpawnEvent.PositionCheck.Result.FAIL);
-                        Statistics.addSpawnStat(i, true);
-                        break;
-                    case DENY_WITH_ACTIONS:
-                        event.setResult(MobSpawnEvent.PositionCheck.Result.FAIL);
-                        Statistics.addSpawnStat(i, true);
-                        rule.action(event);
-                        break;
-                }
+        List<SpawnRule> rules = RulesManager.getFilteredRules(event.getEntity().level(), SpawnWhen.POSITION);
+        SpawnDebug debug = SpawnDebug.current();
+        if (debug != null) {
+            SpawnTrace trace = debug.begin(event, event.getSpawnType(), rules);
+            trace.evaluate(rule -> rule.match(event, trace), rule -> {
+                logSpawnRule("Position", event, rule);
+                applyPositionRule(event, rule);
+            });
+            debug.position(event, trace);
+            return;
+        }
 
+        for (SpawnRule rule : rules) {
+            if (rule.match(event)) {
+                applyPositionRule(event, rule);
                 if (!rule.isDoContinue()) {
                     return;
                 }
             }
-            i++;
+        }
+    }
+
+    private static void applyPositionRule(MobSpawnEvent.PositionCheck event, SpawnRule rule) {
+        switch (rule.getResult()) {
+            case ALLOW:
+                event.setResult(MobSpawnEvent.PositionCheck.Result.SUCCEED);
+                Statistics.addSpawnStat(rule.getIndex(), false);
+                rule.action(event);
+                break;
+            case DEFAULT:
+                event.setResult(MobSpawnEvent.PositionCheck.Result.DEFAULT);
+                Statistics.addSpawnStat(rule.getIndex(), false);
+                rule.action(event);
+                break;
+            case DENY:
+                event.setResult(MobSpawnEvent.PositionCheck.Result.FAIL);
+                Statistics.addSpawnStat(rule.getIndex(), true);
+                break;
+            case DENY_WITH_ACTIONS:
+                event.setResult(MobSpawnEvent.PositionCheck.Result.FAIL);
+                Statistics.addSpawnStat(rule.getIndex(), true);
+                rule.action(event);
+                break;
         }
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onCheckDespawn(MobDespawnEvent event) {
-        int i = 0;
         for (SpawnRule rule : RulesManager.getFilteredRules(event.getEntity().level(), SpawnWhen.DESPAWN)) {
             if (rule.match(event)) {
                 ICResult result = rule.getResult();
-                if (debug) {
+                if (SpawnDebug.current() != null) {
                     Holder<Biome> biome = event.getLevel().getBiome(new BlockPos((int) event.getX(), (int) event.getY(), (int) event.getZ()));
                     String biomeId = Tools.getBiomeId(biome);
-                    InControl.setup.getLogger().log(org.apache.logging.log4j.Level.INFO, "Despawn Rule " + i + ": " + result
+                    InControl.setup.getLogger().log(org.apache.logging.log4j.Level.INFO, "Despawn Rule " + rule.getRuleNumber() + ": " + result
                             + " entity: " + event.getEntity().getName()
                             + " y: " + event.getY()
                             + " biome: " + biomeId);
@@ -287,18 +314,16 @@ public class ForgeEventHandlers {
                     return;
                 }
             }
-            i++;
         }
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onLivingExperienceDrop(LivingExperienceDropEvent event) {
-        int i = 0;
         for (ExperienceRule rule : RulesManager.getFilteredExperienceRuiles(event.getEntity().level())) {
             if (rule.match(event)) {
                 MobSpawnEvent.SpawnPlacementCheck.Result result = rule.getResult();
-                if (debug) {
-                    InControl.setup.getLogger().log(org.apache.logging.log4j.Level.INFO, "Experience Rule " + i + ": " + result
+                if (SpawnDebug.current() != null) {
+                    InControl.setup.getLogger().log(org.apache.logging.log4j.Level.INFO, "Experience Rule " + rule.getRuleNumber() + ": " + result
                             + " entity: " + event.getEntity().getName()
                             + " y: " + event.getEntity().blockPosition().getY());
                 }
@@ -310,7 +335,6 @@ public class ForgeEventHandlers {
                 }
                 return;
             }
-            i++;
         }
     }
 
@@ -321,14 +345,13 @@ public class ForgeEventHandlers {
         if (event.getLevel().isClientSide()) {
             return;
         }
-        int i = 0;
         for (RightClickRule rule : RulesManager.getFilteredRightClickRules(event.getLevel())) {
             if (rule.match(event)) {
                 MobSpawnEvent.SpawnPlacementCheck.Result result = rule.getResult();
-                if (debug) {
+                if (SpawnDebug.current() != null) {
                     Holder<Biome> biome = event.getLevel().getBiome(event.getPos());
                     String biomeId = Tools.getBiomeId(biome);
-                    InControl.setup.getLogger().log(org.apache.logging.log4j.Level.INFO, "Rule " + i + ": "+ result
+                    InControl.setup.getLogger().log(org.apache.logging.log4j.Level.INFO, "Rule " + rule.getRuleNumber() + ": "+ result
                             + " entity: " + event.getEntity().getName()
                             + " y: " + event.getPos().getY()
                             + " biome: " + biomeId);
@@ -348,7 +371,6 @@ public class ForgeEventHandlers {
                 }
                 return;
             }
-            i++;
         }
     }
 
@@ -357,14 +379,13 @@ public class ForgeEventHandlers {
         if (event.getLevel().isClientSide()) {
             return;
         }
-        int i = 0;
         for (LeftClickRule rule : RulesManager.getFilteredLeftClickRules(event.getLevel())) {
             if (rule.match(event)) {
                 MobSpawnEvent.SpawnPlacementCheck.Result result = rule.getResult();
-                if (debug) {
+                if (SpawnDebug.current() != null) {
                     Holder<Biome> biome = event.getLevel().getBiome(event.getPos());
                     String biomeId = Tools.getBiomeId(biome);
-                    InControl.setup.getLogger().log(org.apache.logging.log4j.Level.INFO, "Rule " + i + ": "+ result
+                    InControl.setup.getLogger().log(org.apache.logging.log4j.Level.INFO, "Rule " + rule.getRuleNumber() + ": "+ result
                             + " entity: " + event.getEntity().getName()
                             + " y: " + event.getPos().getY()
                             + " biome: " + biomeId);
@@ -384,7 +405,6 @@ public class ForgeEventHandlers {
                 }
                 return;
             }
-            i++;
         }
     }
 
@@ -394,14 +414,13 @@ public class ForgeEventHandlers {
         if (event.getLevel().isClientSide()) {
             return;
         }
-        int i = 0;
         for (PlaceRule rule : RulesManager.getFilteredPlaceRules(event.getLevel())) {
             if (rule.match(event)) {
                 MobSpawnEvent.SpawnPlacementCheck.Result result = rule.getResult();
-                if (debug) {
+                if (SpawnDebug.current() != null) {
                     Holder<Biome> biome = event.getLevel().getBiome(event.getPos());
                     String biomeId = Tools.getBiomeId(biome);
-                    InControl.setup.getLogger().log(org.apache.logging.log4j.Level.INFO, "Rule " + i + ": "+ result
+                    InControl.setup.getLogger().log(org.apache.logging.log4j.Level.INFO, "Rule " + rule.getRuleNumber() + ": "+ result
                             + " entity: " + event.getEntity().getName()
                             + " y: " + event.getPos().getY()
                             + " biome: " + biomeId);
@@ -412,7 +431,6 @@ public class ForgeEventHandlers {
                 }
                 return;
             }
-            i++;
         }
     }
 
@@ -421,14 +439,13 @@ public class ForgeEventHandlers {
         if (event.getLevel().isClientSide()) {
             return;
         }
-        int i = 0;
         for (HarvestRule rule : RulesManager.getFilteredHarvestRules(event.getLevel())) {
             if (rule.match(event)) {
                 MobSpawnEvent.SpawnPlacementCheck.Result result = rule.getResult();
-                if (debug) {
+                if (SpawnDebug.current() != null) {
                     Holder<Biome> biome = event.getLevel().getBiome(event.getPos());
                     String biomeId = Tools.getBiomeId(biome);
-                    InControl.setup.getLogger().log(org.apache.logging.log4j.Level.INFO, "Rule " + i + ": "+ result
+                    InControl.setup.getLogger().log(org.apache.logging.log4j.Level.INFO, "Rule " + rule.getRuleNumber() + ": "+ result
                             + " entity: " + event.getPlayer().getName()
                             + " y: " + event.getPos().getY()
                             + " biome: " + biomeId);
@@ -440,7 +457,6 @@ public class ForgeEventHandlers {
                 }
                 return;
             }
-            i++;
         }
 
         EventsSystem.onBlockBreak(event);
@@ -458,18 +474,16 @@ public class ForgeEventHandlers {
         }
         int tickCounter = tickCounters.get(id) + 1;
         tickCounters.put(id, tickCounter);
-        int i = 0;
         for (EffectRule rule : RulesManager.getFilteredEffectRules(event.getEntity().level())) {
             if (tickCounter % rule.getTimeout() == 0 && rule.match(event)) {
-                if (debug) {
-                    InControl.setup.getLogger().log(org.apache.logging.log4j.Level.INFO, "Join Rule " + i
+                if (SpawnDebug.current() != null) {
+                    InControl.setup.getLogger().log(org.apache.logging.log4j.Level.INFO, "Effect Rule " + rule.getRuleNumber()
                             + " entity: " + event.getEntity().getName()
                             + " y: " + event.getEntity().blockPosition().getY());
                 }
                 rule.action(event);
                 return;
             }
-            i++;
         }
     }
 
