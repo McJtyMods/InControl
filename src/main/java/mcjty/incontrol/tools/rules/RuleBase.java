@@ -88,6 +88,11 @@ public class RuleBase<T extends RuleBase.EventGetter> {
         return index;
     }
 
+    /** One-based position in the original JSON array, before filtering by stage or phase. */
+    public int getRuleNumber() {
+        return getIndex() + 1;
+    }
+
     protected List<Pair<Float, ItemStack>> getItemsWeighted(List<String> itemNames) {
         List<Pair<Float, ItemStack>> items = new ArrayList<>();
         for (String json : itemNames) {
