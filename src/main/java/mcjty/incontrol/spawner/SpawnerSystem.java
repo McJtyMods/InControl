@@ -73,15 +73,13 @@ public class SpawnerSystem {
         if (spawnerData.counter <= 0) {
             spawnerData.counter = 20;
             DataStorage data = DataStorage.getData(world);
-            int i = 0;
             for (SpawnerRule rule : spawnerData.rules) {
-                executeRule(i, rule, world, data);
-                i++;
+                executeRule(rule, world, data);
             }
         }
     }
 
-    private static void executeRule(int ruleNr, SpawnerRule rule, Level world, DataStorage data) {
+    private static void executeRule(SpawnerRule rule, Level world, DataStorage data) {
         if (!data.getPhases().containsAll(rule.getPhases())) {
             return;
         }
@@ -126,7 +124,7 @@ public class SpawnerSystem {
         }
 
         if (rule.getMobsFromBiome() != null) {
-            executeRule(ruleNr, rule, (ServerLevel) world, null, rule.getMobsFromBiome(), 1.0f);
+            executeRule(rule, (ServerLevel) world, null, rule.getMobsFromBiome(), 1.0f);
         } else {
             List<DefaultMob> mobs = rule.getMobs();
             List<Float> weights = rule.getWeights();
@@ -134,13 +132,13 @@ public class SpawnerSystem {
             for (int i = 0; i < mobs.size(); i++) {
                 DefaultMob mob = mobs.get(i);
                 float weight = i < weights.size() ? weights.get(i) : 1.0f;
-                executeRule(ruleNr, rule, (ServerLevel) world, mob, null, weight / maxWeight);
+                executeRule(rule, (ServerLevel) world, mob, null, weight / maxWeight);
             }
         }
     }
 
     // Note: if 'mob' is null we spawn a random mob from the biome spawn list
-    private static void executeRule(int ruleNr, SpawnerRule rule, ServerLevel world, @Nullable DefaultMob mob, @Nullable MobCategory classification, float weight) {
+    private static void executeRule(SpawnerRule rule, ServerLevel world, @Nullable DefaultMob mob, @Nullable MobCategory classification, float weight) {
         if (random.nextFloat() > rule.getPersecond()) {
             return;
         }
@@ -202,7 +200,7 @@ public class SpawnerSystem {
                                     EventHooks.finalizeMobSpawn(mobEntity, world, world.getCurrentDifficultyAt(pos), EntitySpawnReason.NATURAL, null);
                                     if (!((Mob) entity).isSpawnCancelled()) {
                                         world.addFreshEntityWithPassengers(entity);
-                                        Statistics.addSpawnerStat(ruleNr);
+                                        Statistics.addSpawnerStat(rule.getIndex());
                                         spawned++;
                                         if (groupCenterPos == null) {
                                             groupCenterPos = pos;

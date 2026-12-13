@@ -57,6 +57,10 @@ public class RulesManager {
         leftclickRules.clear();
         onPhaseChange();
         readAllRules();
+        if (SpawnDebug.current() != null) {
+            // Start a fresh history with the newly loaded rule numbers and conditions.
+            SpawnDebug.setEnabled(true);
+        }
     }
 
     public static void setRulePath(Path path) {
@@ -207,7 +211,7 @@ public class RulesManager {
             if (rule != null) {
                 rules.add(rule);
             } else {
-                InControl.setup.getLogger().log(org.apache.logging.log4j.Level.ERROR, "Rule " + i + " in " + filename + " is invalid, skipping!");
+                InControl.setup.getLogger().log(org.apache.logging.log4j.Level.ERROR, "Rule " + (i + 1) + " in " + filename + " is invalid, skipping!");
             }
             i++;
         }
