@@ -1,6 +1,7 @@
 package mcjty.incontrol.rules;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import mcjty.incontrol.ErrorHandler;
 import mcjty.incontrol.compat.ModRuleCompatibilityLayer;
 import mcjty.incontrol.data.PhaseTools;
@@ -384,11 +385,11 @@ public class SpawnRule extends RuleBase<RuleBase.EventGetter> {
     private ICResult result = null;
     private boolean doContinue = false;
 
-    private SpawnRule(AttributeMap map, SpawnWhen when, Set<String> phases, int index) {
+    private SpawnRule(AttributeMap map, JsonObject source, SpawnWhen when, Set<String> phases, int index) {
         super(phases, index);
         this.when = when;
         firstJoin = map.consumeAndFetch(FIRSTJOIN);
-        ruleEvaluator = new GenericRuleEvaluator(map);
+        ruleEvaluator = new GenericRuleEvaluator(map, source);
         addActions(map, new ModRuleCompatibilityLayer());
         if (!map.isEmpty()) {
             StringBuffer buffer = new StringBuffer();
@@ -411,7 +412,7 @@ public class SpawnRule extends RuleBase<RuleBase.EventGetter> {
                 ErrorHandler.error("The 'firstjoin' condition requires spawn rule 'when' to be 'onjoin'");
                 return null;
             }
-            return new SpawnRule(map, when, PhaseTools.getPhases(element), index);
+            return new SpawnRule(map, element.getAsJsonObject(), when, PhaseTools.getPhases(element), index);
         }
     }
 
@@ -439,8 +440,16 @@ public class SpawnRule extends RuleBase<RuleBase.EventGetter> {
         return ruleEvaluator.match(event, EVENT_QUERY);
     }
 
+    public boolean match(MobSpawnEvent.FinalizeSpawn event, SpawnTrace trace) {
+        return ruleEvaluator.match(event, EVENT_QUERY, trace);
+    }
+
     public boolean match(MobSpawnEvent.PositionCheck event) {
         return ruleEvaluator.match(event, EVENT_QUERY_POSITION);
+    }
+
+    public boolean match(MobSpawnEvent.PositionCheck event, SpawnTrace trace) {
+        return ruleEvaluator.match(event, EVENT_QUERY_POSITION, trace);
     }
 
     public boolean match(MobSpawnEvent.AllowDespawn event) {
@@ -450,6 +459,15 @@ public class SpawnRule extends RuleBase<RuleBase.EventGetter> {
     public boolean match(EntityJoinLevelEvent event, boolean firstJoin) {
         return (this.firstJoin == null || this.firstJoin == firstJoin)
                 && ruleEvaluator.match(event, EVENT_QUERY_JOIN);
+    }
+
+    public boolean match(EntityJoinLevelEvent event, boolean firstJoin, SpawnTrace trace) {
+        if (this.firstJoin != null && this.firstJoin != firstJoin) {
+            trace.observed(firstJoin);
+            trace.failed(() -> FIRSTJOIN.name() + "=" + this.firstJoin);
+            return false;
+        }
+        return ruleEvaluator.match(event, EVENT_QUERY_JOIN, trace);
     }
 
     public void action(MobSpawnEvent.FinalizeSpawn event) {

@@ -1,6 +1,7 @@
 package mcjty.incontrol.rules.support;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import mcjty.incontrol.ErrorHandler;
@@ -11,6 +12,7 @@ import mcjty.incontrol.compat.KubeJSSupport;
 import mcjty.incontrol.data.DataStorage;
 import mcjty.incontrol.events.EventsSystem;
 import mcjty.incontrol.mob.CNPCMob;
+import mcjty.incontrol.rules.SpawnTrace;
 import mcjty.incontrol.setup.ModSetup;
 import mcjty.incontrol.spawner.SpawnerSystem;
 import mcjty.incontrol.tools.cache.StructureCache;
@@ -47,6 +49,7 @@ import net.minecraftforge.event.entity.living.MobSpawnEvent;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.apache.commons.lang3.StringUtils;
 
+import javax.annotation.Nullable;
 import java.util.*;
 import java.util.function.*;
 import java.util.stream.Collectors;
@@ -59,13 +62,20 @@ public class GenericRuleEvaluator {
     private static final Random rnd = new Random();
     private final List<BiFunction<Object, IEventQuery, Boolean>> checks = new ArrayList<>();
     private final IModRuleCompatibilityLayer compatibility;
+    private final RuleChecks diagnostics;
 
     public GenericRuleEvaluator(AttributeMap map) {
-        this.compatibility = new ModRuleCompatibilityLayer();
-        addChecks(map);
+        this(map, null);
     }
 
-    private void addChecks(AttributeMap map) {
+    public GenericRuleEvaluator(AttributeMap map, @Nullable JsonObject source) {
+        this.compatibility = new ModRuleCompatibilityLayer();
+        diagnostics = source == null ? null : new RuleChecks();
+        addChecks(map, source);
+    }
+
+    private void addChecks(AttributeMap attributes, @Nullable JsonObject source) {
+        RuleChecks.Conditions map = new RuleChecks.Conditions(attributes, source, checks, diagnostics);
         map.consume(RANDOM, this::addRandomCheck);
         map.consumeAsList(DIMENSION, this::addDimensionCheck);
         map.consumeAsList(DIMENSION_MOD, this::addDimensionModCheck);
@@ -104,7 +114,7 @@ public class GenericRuleEvaluator {
         map.consume(SLIME, this::addSlimeChunkCheck);
         map.consume(AREA, this::addAreaCheck);
 
-        map.consumeAsList(BLOCK, b1 -> addBlocksCheck(map, b1));
+        map.consumeAsList(BLOCK, b1 -> addBlocksCheck(attributes, b1));
         map.consumeAsList(BLOCKTEST, b1 -> addBlockTestCheck(b1));
         map.consumeAsList(BIOME, this::addBiomesCheck);
         map.consumeAsList(BIOMETYPE, this::addBiomeTypesCheck);
@@ -194,11 +204,20 @@ public class GenericRuleEvaluator {
         JsonElement element = parser.parse(json);
         TestingTools.NumberResult result = TestingTools.parseNumberCheck(element);
         if (result != null) {
-            checks.add((event, query) -> {
-                DataStorage data = DataStorage.getData(Tools.getServerWorld(query.getWorld(event)));
-                return result.test().test(data.getNumber(result.number()));
-            });
+            checks.add((event, query) -> checkNumber(result, query.getWorld(event), null));
+            if (diagnostics != null) {
+                diagnostics.measure((event, query, trace) -> checkNumber(result, query.getWorld(event), trace));
+            }
         }
+    }
+
+    private static boolean checkNumber(TestingTools.NumberResult result, LevelAccessor world, @Nullable SpawnTrace trace) {
+        DataStorage data = DataStorage.getData(Tools.getServerWorld(world));
+        int value = data.getNumber(result.number());
+        if (trace != null) {
+            trace.observed(value);
+        }
+        return result.test().test(value);
     }
 
     private void addKubeJSCheck(List<String> conditions) {
@@ -439,6 +458,13 @@ public class GenericRuleEvaluator {
 
     private void addRandomCheck(float r) {
         checks.add((event, query) -> rnd.nextFloat() < r);
+        if (diagnostics != null) {
+            diagnostics.measure((event, query, trace) -> {
+                float roll = rnd.nextFloat();
+                trace.observed(roll);
+                return roll < r;
+            });
+        }
     }
 
     private void addCaveCheck(boolean cave) {
@@ -1242,13 +1268,7 @@ public class GenericRuleEvaluator {
         BiFunction<LevelAccessor, Entity, Integer> counter = info.getCounter();
         Function<LevelAccessor, Integer> amountAdjuster = CountInfo.getAmountAdjuster(info, info.amount);
 
-        checks.add((event, query) -> {
-            LevelAccessor world = query.getWorld(event);
-            Entity entity = query.getEntity(event);
-            int count = counter.apply(world, entity);
-            int amount = amountAdjuster.apply(world);
-            return count >= amount;
-        });
+        addCountCheck(counter, amountAdjuster, true);
     }
 
     private void addMaxCountCheck(String json) {
@@ -1257,13 +1277,26 @@ public class GenericRuleEvaluator {
         BiFunction<LevelAccessor, Entity, Integer> counter = info.getCounter();
         Function<LevelAccessor, Integer> amountAdjuster = CountInfo.getAmountAdjuster(info, info.amount);
 
-        checks.add((event, query) -> {
-            LevelAccessor world = query.getWorld(event);
-            Entity entity = query.getEntity(event);
-            int count = counter.apply(world, entity);
-            int amount = amountAdjuster.apply(world);
-            return count < amount;
-        });
+        addCountCheck(counter, amountAdjuster, false);
+    }
+
+    private void addCountCheck(BiFunction<LevelAccessor, Entity, Integer> counter,
+                               Function<LevelAccessor, Integer> amountAdjuster, boolean minimum) {
+        checks.add((event, query) -> checkCount(counter, amountAdjuster, minimum, query.getWorld(event), query.getEntity(event), null));
+        if (diagnostics != null) {
+            diagnostics.measure((event, query, trace) ->
+                    checkCount(counter, amountAdjuster, minimum, query.getWorld(event), query.getEntity(event), trace));
+        }
+    }
+
+    private static boolean checkCount(BiFunction<LevelAccessor, Entity, Integer> counter, Function<LevelAccessor, Integer> amountAdjuster,
+                                      boolean minimum, LevelAccessor world, Entity entity, @Nullable SpawnTrace trace) {
+        int count = counter.apply(world, entity);
+        int amount = amountAdjuster.apply(world);
+        if (trace != null) {
+            trace.observed(count + ", adjusted limit " + amount);
+        }
+        return minimum ? count >= amount : count < amount;
     }
 
     private void addDayCountCheck(Object count) {
@@ -1400,6 +1433,10 @@ public class GenericRuleEvaluator {
                 return false;
             });
         }
+    }
+
+    public boolean match(Object event, IEventQuery query, SpawnTrace trace) {
+        return diagnostics.match(checks, event, query, trace);
     }
 
     public boolean match(Object event, IEventQuery query) {

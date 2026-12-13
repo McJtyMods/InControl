@@ -18,6 +18,7 @@ import static mcjty.incontrol.rules.support.RuleKeys.PHASE;
 
 public class SpawnerRule {
 
+    private final int index;
     private final List<DefaultMob> mobs = new ArrayList<>();
     private final List<Float> weights = new ArrayList<>();
     private final List<String> scoreboardTags = new ArrayList<>();
@@ -54,6 +55,7 @@ public class SpawnerRule {
     }
 
     private SpawnerRule(Builder builder) {
+        index = builder.index;
         mobs.addAll(builder.mobs);
         weights.addAll(builder.weights);
         scoreboardTags.addAll(builder.scoreboardTags);
@@ -76,6 +78,11 @@ public class SpawnerRule {
         }
         maxWeight = w;
 
+    }
+
+    /** Zero-based position in spawner.json before filtering by dimension. */
+    public int getIndex() {
+        return index;
     }
 
     public List<DefaultMob> getMobs() {
@@ -264,6 +271,7 @@ public class SpawnerRule {
     }
 
     public static class Builder {
+        private int index;
         private final List<DefaultMob> mobs = new ArrayList<>();
         private final List<Float> weights = new ArrayList<>();
         private final List<String> scoreboardTags = new ArrayList<>();
@@ -277,6 +285,11 @@ public class SpawnerRule {
         private int maxSpawn = 1;
         private int groupDistance = -1;
         private SpawnerConditions conditions = SpawnerConditions.DEFAULT;
+
+        public Builder index(int index) {
+            this.index = index;
+            return this;
+        }
 
         public Builder mobs(DefaultMob... mobs) {
             Collections.addAll(this.mobs, mobs);
