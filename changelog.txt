@@ -1,3 +1,8 @@
+1.21-10.3.2:
+- Enable '/incontrol debug' before a mob spawns, then look at it and press I or run '/incontrol debug mob' to see which spawn.json rules matched and why others failed. You can rebind the key in Controls or specify a single target in the command.
+- Use '/incontrol debug lastfail minecraft:zombie' to inspect the last zombie spawn blocked by spawn.json while debugging. Add a rule number to see the last spawn blocked by that rule.
+- Fixed rule numbers in debug messages and /incontrol showstats. They now count from 1 in each original JSON file. Different spawner.json rules in different dimensions no longer share a counter.
+
 1.21-10.3.1:
 - Added the optional 'firstjoin' condition for "when": "onjoin": true matches only new mobs, false matches subsequent joins; omitting it preserves the existing behavior
 - First-join tracking survives world/chunk reloads and dimension transfers, preventing repeated spawn-rule effects when firstjoin is true (#165)

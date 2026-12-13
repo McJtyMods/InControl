@@ -1,5 +1,6 @@
 package mcjty.incontrol.spawner;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import mcjty.incontrol.ErrorHandler;
 import mcjty.incontrol.InControl;
@@ -17,14 +18,16 @@ public class SpawnerParser {
         if (element == null) {
             return;
         }
-        for (JsonElement entry : element.getAsJsonArray()) {
-            SpawnerRule.Builder builder = SpawnerRule.create();
+        JsonArray rules = element.getAsJsonArray();
+        for (int index = 0; index < rules.size(); index++) {
+            SpawnerRule.Builder builder = SpawnerRule.create().index(index);
             try {
-                SpawnerRule.parse(entry.getAsJsonObject(), builder);
+                SpawnerRule.parse(rules.get(index).getAsJsonObject(), builder);
                 SpawnerSystem.addRule(builder.build());
             } catch (Exception e) {
-                ErrorHandler.error("JSON error in 'spawner.json': check log for details (" + e.getMessage() + ")");
-                InControl.setup.getLogger().log(Level.ERROR, "Error parsing 'spawner.json'", e);
+                String message = "Error parsing rule " + (index + 1) + " in '" + filename + "'";
+                ErrorHandler.error(message + " (" + e.getMessage() + ")");
+                InControl.setup.getLogger().log(Level.ERROR, message, e);
             }
         }
     }

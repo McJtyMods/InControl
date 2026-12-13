@@ -6,6 +6,7 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import mcjty.incontrol.InControl;
 import mcjty.incontrol.rules.LootRule;
 import mcjty.incontrol.rules.RulesManager;
+import mcjty.incontrol.rules.SpawnDebug;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -25,8 +26,6 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Predicate;
-
-import static mcjty.incontrol.ForgeEventHandlers.debug;
 
 public class InControlLootModifier extends LootModifier {
 
@@ -53,11 +52,10 @@ public class InControlLootModifier extends LootModifier {
             }
         }
 
-        int i = 0;
         for (LootRule rule : RulesManager.getFilteredLootRules(level)) {
             if (rule.match(context)) {
-                if (debug) {
-                    InControl.setup.getLogger().log(org.apache.logging.log4j.Level.INFO, "Loot " + i + ": "
+                if (SpawnDebug.current() != null) {
+                    InControl.setup.getLogger().log(org.apache.logging.log4j.Level.INFO, "Loot " + rule.getRuleNumber() + ": "
                             + " entity: " + entity.getName());
                 }
                 if (rule.isRemoveAll()) {
@@ -89,7 +87,6 @@ public class InControlLootModifier extends LootModifier {
                     }
                 }
             }
-            i++;
         }
         return generatedLoot;
     }

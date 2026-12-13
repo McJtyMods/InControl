@@ -34,14 +34,18 @@ public class Statistics {
 
     public static void dump() {
         InControl.setup.getLogger().info("### Spawner ###");
-        for (int i = 0 ; i < SPAWNER_STATS.size() ; i++) {
+        for (int i = 0; i < SPAWNER_STATS.size(); i++) {
             SpawnerStat stat = SPAWNER_STATS.get(i);
-            InControl.setup.getLogger().info("Rule " + i + " spawned " + stat.counter + " mobs");
+            if (stat.counter > 0) {
+                InControl.setup.getLogger().info("Rule {} spawned {} mobs", i + 1, stat.counter);
+            }
         }
         InControl.setup.getLogger().info("### Spawn ###");
         for (int i = 0; i < SPAWN_STATS.size() ; i++) {
             SpawnStat stat = SPAWN_STATS.get(i);
-            InControl.setup.getLogger().info("Rule " + i + " fired " + stat.counter + " times (" + (stat.deny ? "deny)": "allow)"));
+            if (stat.counter > 0) {
+                InControl.setup.getLogger().info("Rule {} fired {} times ({})", i + 1, stat.counter, stat.deny ? "deny" : "allow");
+            }
         }
     }
 
