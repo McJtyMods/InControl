@@ -1,3 +1,8 @@
+26.2-11.1.0:
+- Left- and right-click rules now support entities. Change attributes or NBT, track progress on each entity, and choose whether the normal attack or interaction goes ahead.
+- Click rules can consume a specified number of items, edit block entity NBT and drop the original block's loot when replacing it, including with air.
+- Fixed empty-hand checks, namespaced setblock IDs and repeated actions from a single click.
+
 26.2-11.0.2:
 - Enable '/incontrol debug' before a mob spawns, then look at it and press I or run '/incontrol debug mob' to see which spawn.json rules matched and why others failed. You can rebind the key in Controls or specify a single target in the command.
 - Use '/incontrol debug lastfail minecraft:zombie' to inspect the last zombie spawn blocked by spawn.json while debugging. Add a rule number to see the last spawn blocked by that rule.

@@ -7,6 +7,7 @@ import mcjty.incontrol.compat.EnigmaSupport;
 import mcjty.incontrol.compat.LostCitySupport;
 import mcjty.incontrol.events.EventsParser;
 import mcjty.incontrol.rules.support.RuleCache;
+import mcjty.incontrol.rules.ClickEvents;
 import mcjty.incontrol.rules.RulesManager;
 import mcjty.incontrol.spawner.SpawnerParser;
 import net.minecraft.core.registries.Registries;
@@ -40,6 +41,7 @@ public class ModSetup {
         setupModCompat();
 
         NeoForge.EVENT_BUS.register(new ForgeEventHandlers());
+        NeoForge.EVENT_BUS.register(new ClickEvents());
         RulesManager.setRulePath(FMLPaths.CONFIGDIR.get());
         SpawnerParser.setRulePath(FMLPaths.CONFIGDIR.get());
         EventsParser.setRulePath(FMLPaths.CONFIGDIR.get());
