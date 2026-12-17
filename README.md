@@ -3,6 +3,123 @@ Be In Control of Mob Spawns and others
 
 You can find the documentation for InControl here: [InControl Documentation](https://mcjty.eu/docs/mods/control-mods)
 
+## Click rules for NeoForge 1.21.1
+
+Put a JSON array in `config/incontrol/leftclicks.json` or
+`config/incontrol/rightclicks.json`. The first matching rule runs.
+Existing rules, including those without a `block` filter, still apply only
+to blocks. Use `entity` in place of `block` for an entity type ID, a
+`#namespace:tag` or a list of either.
+
+### Repair an entity in two steps
+
+This working `rightclicks.json` example takes two copper ingots, then one
+redstone dust, to restore an iron golem to full health. Another player can
+finish a repair that someone else started. Each golem remembers its own
+progress across saves. Neither step charges twice.
+
+```json
+[
+  {
+    "entity": "minecraft:iron_golem",
+    "helditem": "minecraft:copper_ingot",
+    "notentitydata": {"frame": true},
+    "consume": 2,
+    "setentitydata": {"frame": true},
+    "result": "deny"
+  },
+  {
+    "entity": "minecraft:iron_golem",
+    "helditem": "minecraft:redstone",
+    "entitydata": {"frame": true},
+    "notentitydata": {"repaired": true},
+    "consume": 1,
+    "nbt": {"Health": 100},
+    "setentitydata": {"repaired": true},
+    "result": "deny"
+  }
+]
+```
+
+For a modded target, substitute its entity type, materials and actual repair
+field. Inspect the target with `/data get entity` before choosing the field.
+For example, a vehicle might store damage in a different tag. The target
+must accept the player's crosshair as an entity hit. Ordinary loose item
+stacks on the ground do not receive these clicks.
+
+- `setentitydata` merges your own fields into the target's
+  `NeoForgeData.incontrol`. A mod does not need to understand these fields.
+  `entitydata` requires all the listed fields to match. `notentitydata`
+  excludes that match, so it also works on a fresh target without the field.
+  You can reset flags by setting them to false.
+- `matchnbt` checks a partial compound against the target's saved NBT.
+  `nbt` merges a compound into the entity or block entity as with
+  `/data merge`. Other fields are preserved. Lists are replaced as a whole.
+  Use a JSON object or a quoted SNBT compound for exact numeric types.
+  Player NBT cannot be edited.
+- `"attributes": {"minecraft:generic.max_health": 40}` sets base values
+  on a living target. Registered mod attributes work too. The target must
+  have every specified attribute. Attributes apply before `nbt`, so the
+  same rule can also set `Health` to the new maximum.
+
+### Hands, consumption and cancellation
+
+- Use `"helditem": {"empty": true}` for an empty hand, `{"empty": false}`
+  for any non-empty hand, or a specific item ID. Omitting `helditem` accepts
+  either. Left clicks use the main hand. Right clicks default to the main
+  hand. Set `"hand": "off"` for the off-hand attempt if Minecraft reaches it.
+  `helditem`, `lackhelditem`, `consume`, `sethelditem` and `setheldamount`
+  use that hand. `playerhelditem` and `offhanditem` always check the main
+  hand and off hand respectively.
+- `consume` defaults to `false`. Use `true` for one item. A positive integer
+  takes that many, including in creative mode. If the stack is too small
+  the rule does not match. Existing `setheldamount` rules still work.
+- `"result": "deny"` runs the actions and cancels mining, attacking or
+  normal use. Omit `result` or use `"default"` to let the normal action
+  proceed. `"allow"` also lets entity interactions proceed and retains
+  the existing allow behavior for blocks. Messages and inventory actions refer
+  to the clicking player. Entity actions refer to the target.
+
+### Replace or edit a block
+
+Use either click file. The first rule removes dirt with an empty hand and
+drops its normal loot. The second takes a stick and replaces sand without
+dropping sand. The third edits a barrel in place, keeping its inventory.
+
+```json
+[
+  {
+    "block": "minecraft:dirt",
+    "helditem": {"empty": true},
+    "setblock": "minecraft:air",
+    "dropblock": true,
+    "result": "deny"
+  },
+  {
+    "block": "minecraft:sand",
+    "helditem": "minecraft:stick",
+    "consume": true,
+    "setblock": "minecraft:glass",
+    "result": "deny"
+  },
+  {
+    "block": "minecraft:barrel",
+    "helditem": {"empty": true},
+    "nbt": {"Lock": "Workshop"},
+    "result": "deny"
+  }
+]
+```
+
+`dropblock` requires `setblock`. It uses the original block's loot table,
+block entity and held tool when the block type changes. The loot table may
+yield nothing. The existing `drop` action still drops explicitly named items.
+When combined with `setblock`, `nbt` edits the replacement block entity.
+For saved block entity components, use the `components` compound inside
+`nbt`, for example `{"nbt":{"components":{"minecraft:custom_data":{"serviced":true}}}}`.
+For block state properties, use the existing object form, for example
+`"setblock": {"block":"minecraft:oak_log","properties":[{"name":"axis","value":"x"}]}`.
+
 ## Debug a mob that spawned unexpectedly
 
 1. Run `/incontrol debug` **before** reproducing the spawn. The server records

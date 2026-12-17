@@ -49,6 +49,11 @@ public interface RuleKeys {
     Key<String> WEATHER = Key.create(Type.STRING, "weather");
     Key<String> DIFFICULTY = Key.create(Type.STRING, "difficulty");
     Key<String> BLOCK = Key.create(Type.JSON, "block");
+    Key<String> ENTITY = Key.create(Type.STRING, "entity");
+    Key<String> HAND = Key.create(Type.STRING, "hand");
+    Key<String> MATCHNBT = Key.create(Type.JSON, "matchnbt");
+    Key<String> ENTITYDATA = Key.create(Type.JSON, "entitydata");
+    Key<String> NOTENTITYDATA = Key.create(Type.JSON, "notentitydata");
     Key<String> BLOCKTEST = Key.create(Type.JSON, "blocktest");
     Key<String> AREA = Key.create(Type.STRING, "area");
     Key<String> BLOCKOFFSET = Key.create(Type.JSON, "blockoffset");
@@ -177,6 +182,10 @@ public interface RuleKeys {
     Key<String> ACTION_ADDSCOREBOARDTAGS = Key.create(Type.JSON, "addscoreboardtags");
     Key<String> ACTION_GIVE = Key.create(Type.JSON, "give");
     Key<String> ACTION_DROP = Key.create(Type.JSON, "drop");
+    Key<String> ACTION_CONSUME = Key.create(Type.STRING, "consume");
+    Key<Boolean> ACTION_DROPBLOCK = Key.create(Type.BOOLEAN, "dropblock");
+    Key<String> ACTION_SETENTITYDATA = Key.create(Type.JSON, "setentitydata");
+    Key<String> ACTION_ATTRIBUTES = Key.create(Type.JSON, "attributes");
     Key<String> ACTION_SETBLOCK = Key.create(Type.JSON, "setblock");
     Key<String> ACTION_SETHELDITEM = Key.create(Type.JSON, "sethelditem");
     Key<String> ACTION_SETHELDAMOUNT = Key.create(Type.STRING, "setheldamount");
