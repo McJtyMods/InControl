@@ -17,11 +17,9 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
-import mcjty.incontrol.platform.RuleEvents.TriState;
 import mcjty.incontrol.platform.RuleEvents.EntityJoinLevelEvent;
 import mcjty.incontrol.platform.RuleEvents.EntityLeaveLevelEvent;
 import mcjty.incontrol.platform.RuleEvents.*;
-import mcjty.incontrol.platform.RuleEvents.PlayerInteractEvent;
 import mcjty.incontrol.platform.RuleEvents.BlockEvent;
 import mcjty.incontrol.platform.RuleEvents.LevelTickEvent;
 import mcjty.incontrol.platform.RuleEvents.PlayerTickEvent;
@@ -294,73 +292,6 @@ public class FabricEventHandlers {
     }
 
     public static Map<Integer, Integer> tickCounters = new HashMap<>();
-
-    public void onRightClickEvent(PlayerInteractEvent.RightClickBlock event) {
-        if (event.getLevel().isClientSide()) {
-            return;
-        }
-        for (RightClickRule rule : RulesManager.getFilteredRightClickRules(event.getLevel())) {
-            if (rule.match(event)) {
-                MobSpawnEvent.SpawnPlacementCheck.Result result = rule.getResult();
-                if (SpawnDebug.current() != null) {
-                    Holder<Biome> biome = event.getLevel().getBiome(event.getPos());
-                    String biomeId = Tools.getBiomeId(biome);
-                    InControl.setup.getLogger().log(org.apache.logging.log4j.Level.INFO, "Rule " + rule.getRuleNumber() + ": "+ result
-                            + " entity: " + event.getEntity().getName()
-                            + " y: " + event.getPos().getY()
-                            + " biome: " + biomeId);
-                }
-                rule.action(event);
-                switch (result) {
-                    case SUCCEED -> {
-                        event.setUseBlock(TriState.TRUE);
-                    }
-                    case DEFAULT -> {
-                        event.setUseBlock(TriState.DEFAULT);
-                    }
-                    case FAIL -> {
-                        event.setUseBlock(TriState.FALSE);
-                        event.setCanceled(true);
-                    }
-                }
-                return;
-            }
-        }
-    }
-
-    public void onLeftClickEvent(PlayerInteractEvent.LeftClickBlock event) {
-        if (event.getLevel().isClientSide()) {
-            return;
-        }
-        for (LeftClickRule rule : RulesManager.getFilteredLeftClickRules(event.getLevel())) {
-            if (rule.match(event)) {
-                MobSpawnEvent.SpawnPlacementCheck.Result result = rule.getResult();
-                if (SpawnDebug.current() != null) {
-                    Holder<Biome> biome = event.getLevel().getBiome(event.getPos());
-                    String biomeId = Tools.getBiomeId(biome);
-                    InControl.setup.getLogger().log(org.apache.logging.log4j.Level.INFO, "Rule " + rule.getRuleNumber() + ": "+ result
-                            + " entity: " + event.getEntity().getName()
-                            + " y: " + event.getPos().getY()
-                            + " biome: " + biomeId);
-                }
-                rule.action(event);
-                switch (result) {
-                    case SUCCEED -> {
-                        event.setUseBlock(TriState.TRUE);
-                    }
-                    case DEFAULT -> {
-                        event.setUseBlock(TriState.DEFAULT);
-                    }
-                    case FAIL -> {
-                        event.setUseBlock(TriState.FALSE);
-                        event.setCanceled(true);
-                    }
-                }
-                return;
-            }
-        }
-    }
-
 
     public void onBlockPaceEvent(BlockEvent.EntityPlaceEvent event) {
         if (event.getLevel().isClientSide()) {
