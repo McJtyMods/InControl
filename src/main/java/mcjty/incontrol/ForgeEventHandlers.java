@@ -32,7 +32,6 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
 import net.minecraftforge.event.entity.living.*;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
@@ -425,59 +424,6 @@ public class ForgeEventHandlers {
     }
 
     public static Map<Integer, Integer> tickCounters = new HashMap<>();
-
-    @SubscribeEvent
-    public void onRightClickEvent(PlayerInteractEvent.RightClickBlock event) {
-        if (event.getLevel().isClientSide) {
-            return;
-        }
-        for (RightClickRule rule : RulesManager.getFilteredRightClickRules(event.getLevel())) {
-            if (rule.match(event)) {
-                Event.Result result = rule.getResult();
-                if (SpawnDebug.current() != null) {
-                    Holder<Biome> biome = event.getLevel().getBiome(event.getPos());
-                    String biomeId = Tools.getBiomeId(biome);
-                    InControl.setup.getLogger().log(org.apache.logging.log4j.Level.INFO, "Rule " + rule.getRuleNumber() + ": "+ result
-                            + " entity: " + event.getEntity().getName()
-                            + " y: " + event.getPos().getY()
-                            + " biome: " + biomeId);
-                }
-                rule.action(event);
-                event.setUseBlock(result);
-                if (result == Event.Result.DENY) {
-                    event.setCanceled(true);
-                }
-                return;
-            }
-        }
-    }
-
-    @SubscribeEvent
-    public void onLeftClickEvent(PlayerInteractEvent.LeftClickBlock event) {
-        if (event.getLevel().isClientSide) {
-            return;
-        }
-        for (LeftClickRule rule : RulesManager.getFilteredLeftClickRules(event.getLevel())) {
-            if (rule.match(event)) {
-                Event.Result result = rule.getResult();
-                if (SpawnDebug.current() != null) {
-                    Holder<Biome> biome = event.getLevel().getBiome(event.getPos());
-                    String biomeId = Tools.getBiomeId(biome);
-                    InControl.setup.getLogger().log(org.apache.logging.log4j.Level.INFO, "Rule " + rule.getRuleNumber() + ": "+ result
-                            + " entity: " + event.getEntity().getName()
-                            + " y: " + event.getPos().getY()
-                            + " biome: " + biomeId);
-                }
-                rule.action(event);
-                event.setUseBlock(result);
-                if (result == Event.Result.DENY) {
-                    event.setCanceled(true);
-                }
-                return;
-            }
-        }
-    }
-
 
     @SubscribeEvent
     public void onBlockPaceEvent(BlockEvent.EntityPlaceEvent event) {
