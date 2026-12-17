@@ -4,15 +4,19 @@ import mcjty.incontrol.commands.ModCommands;
 import mcjty.incontrol.events.EventsSystem;
 import mcjty.incontrol.platform.RuleEvents.*;
 import mcjty.incontrol.platform.ServerLifecycleHooks;
+import mcjty.incontrol.rules.ClickEvents;
 import mcjty.incontrol.setup.Config;
 import mcjty.incontrol.setup.ModSetup;
 import mcjty.incontrol.tools.cache.StructureCache;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.*;
-import net.fabricmc.fabric.api.event.player.*;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
-import net.minecraft.world.InteractionResult;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 
@@ -20,6 +24,9 @@ public class InControl implements ModInitializer {
     public static final String MODID = "incontrol";
     public static final ModSetup setup = new ModSetup();
     public static final FabricEventHandlers HANDLERS = new FabricEventHandlers();
+    public static final ClickEvents CLICKS = new ClickEvents();
+    public static final AttachmentType<CompoundTag> CLICK_DATA = AttachmentRegistry.createPersistent(
+            ResourceLocation.fromNamespaceAndPath(MODID, "click_data"), CompoundTag.CODEC);
 
     @Override
     public void onInitialize() {
@@ -53,11 +60,6 @@ public class InControl implements ModInitializer {
             HANDLERS.onBlockBreakEvent(event);
             return !event.isCanceled();
         });
-        AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) -> {
-            if (level.isClientSide() || player.isSpectator()) return InteractionResult.PASS;
-            PlayerInteractEvent.LeftClickBlock event = new PlayerInteractEvent.LeftClickBlock(player, pos);
-            HANDLERS.onLeftClickEvent(event);
-            return event.isCanceled() ? InteractionResult.FAIL : InteractionResult.PASS;
-        });
+        CLICKS.register();
     }
 }

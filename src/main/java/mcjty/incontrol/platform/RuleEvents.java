@@ -99,18 +99,31 @@ public final class RuleEvents {
         private final BlockPos pos;
         private final InteractionHand hand;
         private TriState useBlock = TriState.DEFAULT;
+
         public PlayerInteractEvent(Player player, BlockPos pos, InteractionHand hand) {
-            entity = player; this.pos = pos; this.hand = hand;
+            entity = player;
+            this.pos = pos;
+            this.hand = hand;
         }
+
         public Player getEntity() { return entity; }
+
         public Level getLevel() { return entity.level(); }
+
         public BlockPos getPos() { return pos; }
+
+        public InteractionHand getHand() { return hand; }
+
         public ItemStack getItemStack() { return entity.getItemInHand(hand); }
+
         public TriState getUseBlock() { return useBlock; }
+
         public void setUseBlock(TriState value) { useBlock = value; }
+
         public static class RightClickBlock extends PlayerInteractEvent {
             public RightClickBlock(Player player, BlockPos pos, InteractionHand hand) { super(player, pos, hand); }
         }
+
         public static class LeftClickBlock extends PlayerInteractEvent {
             public LeftClickBlock(Player player, BlockPos pos) { super(player, pos, InteractionHand.MAIN_HAND); }
         }

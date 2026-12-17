@@ -1,9 +1,9 @@
 package mcjty.incontrol.tools.rules;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import mcjty.incontrol.ErrorHandler;
 import mcjty.incontrol.InControl;
@@ -146,6 +146,10 @@ public class RuleBase<T extends RuleBase.EventGetter> {
         LevelAccessor getWorld();
 
         BlockPos getPosition();
+
+        default InteractionHand hand() {
+            return InteractionHand.MAIN_HAND;
+        }
     }
 
     protected void addActions(AttributeMap map, IModRuleCompatibilityLayer layer) {
@@ -496,9 +500,14 @@ public class RuleBase<T extends RuleBase.EventGetter> {
         return event -> event.getPosition().offset(offsetX, offsetY, offsetZ);
     }
 
+    // A single Type.JSON string reaches us unquoted. A namespaced ID
+    // such as minecraft:air is not a standalone JSON document.
+    protected static JsonElement parseResourceOrJson(String json) {
+        return ResourceLocation.tryParse(json) != null ? new JsonPrimitive(json) : JsonParser.parseString(json);
+    }
+
     private void addSetHeldItemAction(String json) {
-        JsonParser parser = new JsonParser();
-        JsonElement element = parser.parse(json);
+        JsonElement element = parseResourceOrJson(json);
         ItemStack stack;
         if (element.isJsonPrimitive()) {
             String name = element.getAsString();
@@ -513,7 +522,7 @@ public class RuleBase<T extends RuleBase.EventGetter> {
             ErrorHandler.error("Item description '" + json + "' is not valid!");
             return;
         }
-        actions.add(event -> event.getPlayer().setItemInHand(InteractionHand.MAIN_HAND, stack.copy()));
+        actions.add(event -> event.getPlayer().setItemInHand(event.hand(), stack.copy()));
     }
 
     private void addSetHeldAmountAction(String amount) {
@@ -532,14 +541,14 @@ public class RuleBase<T extends RuleBase.EventGetter> {
         int finalSet = set;
         if (finalSet >= 0) {
             actions.add(event -> {
-                ItemStack item = event.getPlayer().getMainHandItem();
+                ItemStack item = event.getPlayer().getItemInHand(event.hand());
                 item.setCount(finalSet);
-                event.getPlayer().setItemInHand(InteractionHand.MAIN_HAND, item.copy());
+                event.getPlayer().setItemInHand(event.hand(), item.copy());
             });
         } else {
             int finalAdd = add;
             actions.add(event -> {
-                ItemStack item = event.getPlayer().getMainHandItem();
+                ItemStack item = event.getPlayer().getItemInHand(event.hand());
                 int newCount = item.getCount() + finalAdd;
                 if (newCount < 0) {
                     newCount = 0;
@@ -547,12 +556,15 @@ public class RuleBase<T extends RuleBase.EventGetter> {
                     newCount = item.getMaxStackSize() - 1;
                 }
                 item.setCount(newCount);
-                event.getPlayer().setItemInHand(InteractionHand.MAIN_HAND, item.copy());
+                event.getPlayer().setItemInHand(event.hand(), item.copy());
             });
         }
     }
 
-    private void addSetBlockAction(String json, String bo) {
+    protected void addSetBlockAction(String json, String bo) {
+        if (json == null) {
+            return;
+        }
         Function<EventGetter, BlockPos> posFunction;
         if (bo != null) {
             posFunction = parseOffset(bo);
@@ -560,57 +572,39 @@ public class RuleBase<T extends RuleBase.EventGetter> {
             posFunction = EventGetter::getPosition;
         }
 
-        JsonParser parser = new JsonParser();
-        JsonElement element = parser.parse(json);
-        if (element.isJsonPrimitive()) {
-            String blockname = element.getAsString();
-            Block block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(blockname));
-            if (block == null) {
-                ErrorHandler.error("Block '" + blockname + "' is not valid!");
-                return;
-            }
-            BlockState state = block.defaultBlockState();
-            actions.add(event -> {
-                BlockPos pos = posFunction.apply(event);
-                if (pos != null) {
-                    event.getWorld().setBlock(pos, state, 3);
-                }
-            });
-        } else {
-            JsonObject obj = element.getAsJsonObject();
-            if (!obj.has("block")) {
-                ErrorHandler.error("Block is not valid!");
-                return;
-            }
-
-            String blockname = obj.get("block").getAsString();
-            Block block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(blockname));
-            if (block == null) {
-                ErrorHandler.error("Block '" + blockname + "' is not valid!");
-                return;
-            }
-            BlockState state = block.defaultBlockState();
-            if (obj.has("properties")) {
-                JsonArray propArray = obj.get("properties").getAsJsonArray();
-                for (JsonElement el : propArray) {
-                    JsonObject propObj = el.getAsJsonObject();
-                    String name = propObj.get("name").getAsString();
-                    String value = propObj.get("value").getAsString();
-                    for (Property<?> key : state.getProperties()) {
-                        if (name.equals(key.getName())) {
-                            state = TestingTools.set(state, key, value);
-                        }
-                    }
-                }
-            }
-            BlockState finalState = state;
-            actions.add(event -> {
-                BlockPos pos = posFunction.apply(event);
-                if (pos != null) {
-                    event.getWorld().setBlock(pos, finalState, 3);
-                }
-            });
+        JsonElement element = parseResourceOrJson(json);
+        JsonObject obj = element.isJsonObject() ? element.getAsJsonObject() : null;
+        if (obj != null && !obj.has("block")) {
+            ErrorHandler.error("Block is not valid!");
+            return;
         }
+        String blockname = obj == null ? element.getAsString() : obj.get("block").getAsString();
+        ResourceLocation id = ResourceLocation.parse(blockname);
+        if (!BuiltInRegistries.BLOCK.containsKey(id)) {
+            ErrorHandler.error("Block '" + blockname + "' is not valid!");
+            return;
+        }
+        BlockState state = BuiltInRegistries.BLOCK.get(id).defaultBlockState();
+        if (obj != null && obj.has("properties")) {
+            for (JsonElement el : obj.getAsJsonArray("properties")) {
+                JsonObject prop = el.getAsJsonObject();
+                Property<?> key = state.getBlock().getStateDefinition().getProperty(prop.get("name").getAsString());
+                if (key != null) {
+                    state = TestingTools.set(state, key, prop.get("value").getAsString());
+                }
+            }
+        }
+        BlockState replacement = state;
+        actions.add(event -> {
+            BlockPos pos = posFunction.apply(event);
+            if (pos != null) {
+                setBlock(event, pos, replacement);
+            }
+        });
+    }
+
+    protected void setBlock(T event, BlockPos pos, BlockState replacement) {
+        event.getWorld().setBlock(pos, replacement, Block.UPDATE_ALL);
     }
 
     private void addDropAction(List<String> itemList) {
