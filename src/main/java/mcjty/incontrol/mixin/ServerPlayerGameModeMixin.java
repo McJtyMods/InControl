@@ -20,17 +20,19 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(ServerPlayerGameMode.class)
 public abstract class ServerPlayerGameModeMixin {
     @Unique private boolean incontrol$forceBlockUse;
+
     @WrapMethod(method = "useItemOn")
     private InteractionResult incontrol$rightClick(ServerPlayer player, Level level, ItemStack stack, InteractionHand hand, BlockHitResult hit, Operation<InteractionResult> original) {
         if (player.isSpectator()) return original.call(player, level, stack, hand, hit);
         PlayerInteractEvent.RightClickBlock event = new PlayerInteractEvent.RightClickBlock(player, hit.getBlockPos(), hand);
-        InControl.HANDLERS.onRightClickEvent(event);
+        InControl.CLICKS.onRightClickEvent(event);
         if (event.isCanceled()) return InteractionResult.FAIL;
         boolean previous = incontrol$forceBlockUse;
         incontrol$forceBlockUse = event.getUseBlock() == TriState.TRUE;
         try { return original.call(player, level, stack, hand, hit); }
         finally { incontrol$forceBlockUse = previous; }
     }
+
     @ModifyExpressionValue(method = "useItemOn", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayer;isSecondaryUseActive()Z"))
     private boolean incontrol$allowBlockUse(boolean vanilla) { return !incontrol$forceBlockUse && vanilla; }
 }
