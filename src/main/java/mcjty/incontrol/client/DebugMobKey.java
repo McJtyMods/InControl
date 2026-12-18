@@ -31,7 +31,7 @@ public final class DebugMobKey {
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player != null && minecraft.gui.screen() == null && minecraft.gui.overlay() == null) {
+        if (minecraft.player != null && minecraft.screen == null && minecraft.getOverlay() == null) {
             minecraft.player.connection.sendCommand("incontrol debug mob");
         }
     }

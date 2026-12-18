@@ -1,6 +1,6 @@
 modLoader="javafml"
 loaderVersion="[4,)"
-license="MIT License https://github.com/McJtyMods/InControl/blob/1.21_neo/LICENSE"
+license="MIT License https://github.com/McJtyMods/InControl/blob/26.1.2_neo/LICENSE"
 issueTrackerURL="http://github.com/McJtyMods/InControl/issues"
 displayURL="http://github.com/McJtyMods/InControl/"
 authors="McJty"
@@ -16,19 +16,19 @@ Be in control of spawns
 [[dependencies.incontrol]]
     modId="neoforge"
     type="required"
-    versionRange="[26.2.0.75,)"
+    versionRange="[26.1.2.99,)"
     ordering="NONE"
     side="BOTH"
 [[dependencies.incontrol]]
     modId="minecraft"
     type="required"
-    versionRange="[26.2]"
+    versionRange="[26.1.2]"
     ordering="NONE"
     side="BOTH"
 [[dependencies.incontrol]]
     modId="lostcities"
     type="optional"
-    versionRange="[26.2-10.1.0,)"
+    versionRange="[26.1.2-10.0.0,)"
     ordering="NONE"
     side="BOTH"
 [[dependencies.incontrol]]

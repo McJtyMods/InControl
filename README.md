@@ -1,9 +1,14 @@
-# InControl
-Be In Control of Mob Spawns and others
+# InControl for NeoForge 26.1.2
 
-You can find the documentation for InControl here: [InControl Documentation](https://mcjty.eu/docs/mods/control-mods)
+InControl lets you use JSON rules to control mob spawning, loot, experience, interactions and world events. Install the mod with Java 25 and NeoForge 26.1.2.99 or later for Minecraft 26.1.2. Start a world to create the rule files in `config/incontrol/`.
 
-## Click rules for NeoForge 26.2
+[InControl documentation](https://mcjty.eu/docs/mods/control-mods)
+
+## Build
+
+Run `./gradlew build` in this checkout or `./gradlew :InControl:build` in `Multi_neo` with Java 25. The installable jar is `build/libs/incontrol-26.1.2-10.5.0.jar`. The build looks for the shared script at `-Pgradletools_path`, the workspace root, the sibling `Multi_neo` checkout and the mod root before downloading it from the `26.1.2_neo` branch.
+
+## Click rules for NeoForge 26.1.2
 
 Put a JSON array in `config/incontrol/leftclicks.json` or
 `config/incontrol/rightclicks.json`. The first matching rule runs.

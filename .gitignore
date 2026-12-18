@@ -63,3 +63,4 @@ src/generated/resources/.cache/
 local.properties
 .env
 .env.*
+/gradletools.gradle
