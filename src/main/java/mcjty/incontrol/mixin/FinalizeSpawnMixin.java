@@ -7,6 +7,7 @@ import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.SpawnGroupData;
+import net.minecraft.world.entity.monster.Slime;
 import net.minecraft.world.level.ServerLevelAccessor;
 import org.spongepowered.asm.mixin.Mixin;
 
@@ -47,12 +48,10 @@ import org.spongepowered.asm.mixin.Mixin;
     net.minecraft.world.entity.monster.PatrollingMonster.class,
     net.minecraft.world.entity.monster.Phantom.class,
     net.minecraft.world.entity.monster.Shulker.class,
+    Slime.class,
     net.minecraft.world.entity.monster.Strider.class,
     net.minecraft.world.entity.monster.Vex.class,
     net.minecraft.world.entity.monster.Zoglin.class,
-    net.minecraft.world.entity.monster.cubemob.AbstractCubeMob.class,
-    net.minecraft.world.entity.monster.cubemob.MagmaCube.class,
-    net.minecraft.world.entity.monster.cubemob.Slime.class,
     net.minecraft.world.entity.monster.hoglin.Hoglin.class,
     net.minecraft.world.entity.monster.illager.Illusioner.class,
     net.minecraft.world.entity.monster.illager.Pillager.class,

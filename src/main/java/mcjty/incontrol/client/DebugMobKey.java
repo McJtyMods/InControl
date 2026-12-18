@@ -26,7 +26,7 @@ public final class DebugMobKey implements ClientModInitializer {
         while (debugMob.consumeClick()) {
             pressed = true;
         }
-        if (pressed && !held && minecraft.player != null && minecraft.gui.screen() == null && minecraft.gui.overlay() == null) {
+        if (pressed && !held && minecraft.player != null && minecraft.screen == null && minecraft.getOverlay() == null) {
             minecraft.player.connection.sendCommand("incontrol debug mob");
         }
         held = debugMob.isDown();
