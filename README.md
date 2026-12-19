@@ -1,14 +1,14 @@
-# InControl for Fabric 26.3
+# InControl for Fabric 26.4
 
-Fabric port of InControl 12.1.0. Controls mob spawning and despawning, loot, experience, player effects, block and entity interactions, phases, areas, and custom world events using the existing InControl JSON rules and commands.
+Fabric port of InControl 13.0.0. Controls mob spawning and despawning, loot, experience, player effects, block and entity interactions, phases, areas, and custom world events using the existing InControl JSON rules and commands.
 
-Requires Minecraft **26.3**, **Java 25**, **Fabric Loader 0.19.5 or newer**, and **Fabric API 0.164.0+26.3 or newer for 26.3**. Team Reborn Energy 5.0.0 is included in the mod jar for energy conditions.
+Requires Minecraft **26.4**, **Java 25**, **Fabric Loader 0.20.1 or newer**, and **Fabric API 0.169.4+26.4 or newer for 26.4**. Team Reborn Energy 5.0.0 is included in the mod jar for energy conditions.
 
 Install the built mod jar and Fabric API in `mods/`. Rules remain in `config/incontrol/` with the same filenames and syntax. Server settings remain in `<world>/serverconfig/incontrol-server.toml`; `defaultconfigs/incontrol-server.toml` supplies defaults for new worlds. `/incontrol reload` reloads both rules and server settings. Fabric inventory and energy conditions use Fabric Transfer API and Team Reborn Energy providers. Use Fabric's `c:` convention tags in rules that previously referenced Forge tags.
 
 [InControl documentation](https://mcjty.eu/docs/mods/control-mods)
 
-## Click rules for Fabric 26.3
+## Click rules for Fabric 26.4
 
 Put a JSON array in `config/incontrol/leftclicks.json` or
 `config/incontrol/rightclicks.json`. The first matching rule runs.
@@ -190,31 +190,29 @@ clears them.
 
 ## Build
 
-Run with a Java 25 JDK:
+Use Java 25. Run `./gradlew :InControl:build` from the 26.4 Fabric MultiWorkspace or build in this checkout.
 
 ```sh
 ./gradlew build
 ```
 
-The installable jar is `build/libs/incontrol-26.3-12.1.0-fabric.jar`; the `-sources.jar` is for development.
+Install `build/libs/incontrol-26.4-13.0.0-fabric.jar`. The `-sources.jar` is for development.
 
-Minecraft 26.3 uses unobfuscated names, so the installable artifact is produced by `jar`; no remapping task is needed. Gradle 9.6.0 and Loom 1.17.21 are configured in this project.
+Gradle 9.8.0 and Loom 1.19.7 produce the installable jar directly with the `jar` task.
 
 Existing world phases, numbers, and day counters migrate from `data/InControlData.dat` to `data/incontrol/data.dat` on first load.
 
 ## Publishing
 
-The build uses a local `gradletools.gradle`, shared by the build and publishing configuration for Fabric 26.3. Release settings (`version`, `curse_type`, `projectId`, `projectSlug`, `modrinthId`, and `github_project`) are in `gradle.properties`. The `modpublisher(...)` helper configures ModPublisher to upload the Fabric jar for Minecraft 26.3, with Fabric API as a required dependency and the existing optional dependency declarations.
+The build uses the 26.4 Fabric MultiWorkspace `gradletools.gradle`, with a remote fallback for standalone builds. Release settings (`version`, `curse_type`, `projectId`, `projectSlug`, `modrinthId`, and `github_project`) are in `gradle.properties`. The `modpublisher(...)` helper configures ModPublisher to upload the Fabric jar for Minecraft 26.4, with Fabric API as a required dependency and the existing optional dependency declarations.
 
 Provide `curseforge_key` and `modrinth_token` in your user Gradle properties, or set `CURSEFORGE_TOKEN` (also accepts `CURSE_TOKEN`) and `MODRINTH_TOKEN`. Run `./gradlew publishMod` for both configured platforms, or `./gradlew publishCurseforge` / `./gradlew publishModrinth` individually. Platforms without credentials are skipped.
 
-The changelog uses the first section of `changelog.txt`, including GitHub issue links. Set `CHANGELOG` to override it (`none` uses the file). Add `-PpublishDebug=true` to preview the publishing payload without uploading; the plugin still makes read requests to resolve platform metadata.
+The changelog uses the first section of `changelog.txt`, including GitHub issue links. Set `CHANGELOG` to override it (`none` uses the file). Add `-PpublishDebug=true` to preview the publishing payload without uploading. The plugin still makes read requests to resolve platform metadata.
 
 ## IntelliJ IDEA
 
-Use Java 25 for both the project SDK and Gradle JVM, then reload the Gradle project. Loom generates the **Fabric Client** and **Fabric Server** application configurations, which support IntelliJ debugging. To generate them explicitly, run `./gradlew ideaSyncTask`.
-
-Select **Fabric Client** or **Fabric Server** in the run selector. Remove any old `InControl1.21_fabric: Client` / `Server` configurations left from NeoForge. A configuration referencing `ideBeforeRun` or `cpw.mods.bootstraplauncher.BootstrapLauncher` belongs to the old NeoForge setup and must be replaced with a Fabric configuration.
+Use Java 25 for the project SDK and Gradle JVM. Open the Fabric MultiWorkspace root project and set Gradle user home to its `.gradle-user-home`. Reload Gradle and run `./gradlew :workspace:ideaSyncTask` for the combined **Client** and **Server** configurations. For standalone development, run `./gradlew ideaSyncTask` in this checkout.
 
 ## Optional integrations
 

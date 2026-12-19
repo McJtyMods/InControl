@@ -1,28 +1,20 @@
-buildscript {
-    repositories {
-        maven { url = 'https://maven.firstdark.dev/releases' }
-        mavenCentral()
-        gradlePluginPortal()
-    }
-    dependencies {
-        classpath 'com.hypherionmc.modutils:modpublisher:2.2.1'
-    }
-}
-
 plugins {
-    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+    id 'java-library'
+    id 'eclipse'
+    id 'idea'
     id 'maven-publish'
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+    id 'com.hypherionmc.modutils.modpublisher' version '2.2.1'
 }
 
-apply plugin: 'com.hypherionmc.modutils.modpublisher'
-
-// Standalone builds use the published 26.3 script; integrated builds use the root script.
-def sharedTools = rootProject.file('gradletools.gradle')
-if (sharedTools.isFile()) {
-    apply from: sharedTools
-} else {
-    apply from: 'https://raw.githubusercontent.com/McJtyMods/MultiWorkspace/26.3_fabric/gradletools.gradle'
-}
+def sharedTools = [
+        project.findProperty('gradletools_path') ? file(project.property('gradletools_path')) : null,
+        rootProject != project ? rootProject.file('gradletools.gradle') : null,
+        file('../gradletools.gradle'),
+        file('../Multi_fabric/gradletools.gradle'),
+        file('gradletools.gradle')
+].find { it?.isFile() }
+apply from: sharedTools ?: 'https://raw.githubusercontent.com/McJtyMods/MultiWorkspace/26.4_fabric/gradletools.gradle'
 
 group = mod_group_id
 base { archivesName = 'incontrol' }
@@ -36,6 +28,10 @@ tasks.matching { it.name == 'updateDaemonJvm' }.configureEach {
     languageVersion = JavaLanguageVersion.of(Integer.parseInt(java_version))
 }
 
+if (System.getenv('BUILD_NUMBER') != null) {
+    version += "-${System.getenv('BUILD_NUMBER')}"
+}
+
 repos()
 access()
 runs()
@@ -44,17 +40,16 @@ jars()
 sourceSets.main.resources.srcDir 'src/generated/resources'
 
 processResources {
-    def properties = [version: project.version, minecraft_version: project.minecraft_version,
+    def properties = [version: project.version, minecraft_version_range: project.minecraft_version_range,
                       fabric_loader_version: project.fabric_loader_version,
-                      fabric_api_version: project.fabric_api_version, java_version: project.java_version]
+                      fabric_api_version: project.fabric_version, java_version: project.java_version]
     inputs.properties properties
     filesMatching('fabric.mod.json') { expand properties }
 }
 
 dependencies {
     mc()
-    implementation include("teamreborn:energy:${energy_version}")
-    compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
+    energy()
     testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
@@ -66,6 +61,15 @@ test {
 
 modpublisher(['game-stages', 'the-lost-cities'], ['fabric-api'], ['the-lost-cities'], ['fabric-api'], [])
 
+publisher {
+    debug.set(providers.gradleProperty('publishDebug').map { it.toBoolean() }.orElse(false))
+}
+
 publishing {
-    publications { mavenJava(MavenPublication) { from components.java } }
+    publications {
+        mavenJava(MavenPublication) {
+            artifactId = 'incontrol-fabric'
+            from components.java
+        }
+    }
 }

@@ -1,16 +1,18 @@
 package mcjty.incontrol.commands;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import mcjty.incontrol.rules.SpawnDebug;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -28,21 +30,22 @@ public class CmdDebug {
 
     public static ArgumentBuilder<CommandSourceStack, ?> register(CommandDispatcher<CommandSourceStack> dispatcher) {
         return Commands.literal("debug")
-                .requires(Commands.hasPermission(Commands.LEVEL_ALL))
+                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ALL))
                 .executes(ctx -> toggle(ctx.getSource()))
                 .then(Commands.literal("mob")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                         .executes(ctx -> inspectLookedAtMob(ctx.getSource()))
                         .then(Commands.argument("target", EntityArgument.entity())
                                 .executes(ctx -> inspect(ctx.getSource(), EntityArgument.getEntity(ctx, "target")))))
                 .then(Commands.literal("lastfail")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                         .then(Commands.argument("mob", IdentifierArgument.id())
-                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggestResource(BuiltInRegistries.ENTITY_TYPE.keySet(), builder))
+                                .suggests(SuggestionProviders.serverOnly((server, ctx, builder) ->
+                                        SuggestionContext.suggestResource(BuiltInRegistries.ENTITY_TYPE.keySet(), builder)))
                                 .executes(ctx -> lastFailure(ctx.getSource(), IdentifierArgument.getId(ctx, "mob"), null))
-                                .then(Commands.argument("rule", IntegerArgumentType.integer(1))
+                                .then(Commands.argument("rule", IntegerArgument.integer(1))
                                         .executes(ctx -> lastFailure(ctx.getSource(), IdentifierArgument.getId(ctx, "mob"),
-                                                IntegerArgumentType.getInteger(ctx, "rule"))))));
+                                                IntegerArgument.getInteger(ctx, "rule"))))));
     }
 
     private static int inspectLookedAtMob(CommandSourceStack source) throws CommandSyntaxException {

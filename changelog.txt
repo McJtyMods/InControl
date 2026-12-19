@@ -1,3 +1,6 @@
+26.4-13.0.0-fabric:
+- Port to Minecraft 26.4 on Fabric.
+
 26.3-12.1.0-fabric:
 - Left- and right-click rules now support entities. Change attributes or NBT, track progress on each entity, and choose whether the normal attack or interaction goes ahead.
 - Click rules can consume a specified number of items, edit block entity NBT and drop the original block's loot when replacing it, including with air.

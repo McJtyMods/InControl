@@ -1,8 +1,28 @@
 pluginManagement {
     repositories {
-        maven { url = 'https://maven.fabricmc.net/' }
         gradlePluginPortal()
+        mavenCentral()
+        maven {
+            name = 'First Dark Development'
+            url = uri('https://maven.firstdark.dev/releases')
+        }
+        exclusiveContent {
+            forRepository {
+                maven {
+                    name = 'Fabric'
+                    url = uri('https://maven.fabricmc.net')
+                }
+            }
+            filter {
+                includeGroupAndSubgroups('net.fabricmc')
+                includeGroup('fabric-loom')
+            }
+        }
     }
 }
-plugins { id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0' }
-rootProject.name = 'incontrol-fabric'
+
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+rootProject.name = 'InControl'
