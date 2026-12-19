@@ -190,7 +190,7 @@ clears them.
 
 ## Build
 
-Run `./gradlew build` in this checkout or `./gradlew :InControl:build` in `Multi_fabric` with Java 25. The installable jar is `build/libs/incontrol-fabric-26.1.2-10.5.0-fabric.jar`. Use the `-sources.jar` for development.
+Run `./gradlew build` in this checkout or `./gradlew :InControl:build` in the workspace root with Java 25. The installable jar is `build/libs/incontrol-fabric-26.1.2-10.5.0-fabric.jar`. Use the `-sources.jar` for development.
 
 Minecraft 26.1.2 uses unobfuscated names. Gradle 9.5.1 and Loom 1.17.17 build the mod with the `jar` task.
 
@@ -208,7 +208,7 @@ The changelog uses the first section of `changelog.txt`, including GitHub issue 
 
 Use Java 25 for both the project SDK and Gradle JVM, then reload the Gradle project. Loom generates the **Fabric Client** and **Fabric Server** application configurations, which support IntelliJ debugging. To generate them explicitly, run `./gradlew ideaSyncTask`.
 
-For integrated development, open `Multi_fabric` and select its **Client** or **Server** configuration to run all included mods.
+For integrated development, open the workspace root and select its **Client** or **Server** configuration to run all included mods.
 
 ## Optional integrations
 
