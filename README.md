@@ -6,7 +6,7 @@ InControl lets you use JSON rules to control mob spawning, loot, experience, int
 
 ## Build
 
-Run `./gradlew build` in this checkout or `./gradlew :InControl:build` in `Multi_neo` with Java 25. The installable jar is `build/libs/incontrol-26.1.2-10.5.0.jar`. The build looks for the shared script at `-Pgradletools_path`, the workspace root, the sibling `Multi_neo` checkout and the mod root before downloading it from the `26.1.2_neo` branch.
+Run `./gradlew build` in this checkout or `./gradlew :InControl:build` in the workspace root with Java 25. The installable jar is `build/libs/incontrol-26.1.2-10.5.0.jar`. The build looks for the shared script at `-Pgradletools_path`, the workspace root, the sibling `Multi_neo` checkout and the mod root before downloading it from the `26.1.2_neo` branch.
 
 ## Click rules for NeoForge 26.1.2
 
