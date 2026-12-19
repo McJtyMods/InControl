@@ -1,9 +1,14 @@
-# InControl
-Be In Control of Mob Spawns and others
+# InControl for NeoForge 26.4
 
-You can find the documentation for InControl here: [InControl Documentation](https://mcjty.eu/docs/mods/control-mods)
+InControl 13.0.0 requires Minecraft **26.4**, **Java 25** and **NeoForge 26.4.0.34-beta or newer**.
+Configure the rules in `config/incontrol/` and run `/incontrol reload` to apply changes.
 
-## Click rules for NeoForge 26.3
+Build with `./gradlew build` in this checkout or `./gradlew :InControl:build` from the 26.4 NeoForge MultiWorkspace.
+The installable jar is `build/libs/incontrol-26.4-13.0.0.jar`.
+
+[InControl Documentation](https://mcjty.eu/docs/mods/control-mods)
+
+## Click rules for NeoForge 26.4
 
 Put a JSON array in `config/incontrol/leftclicks.json` or
 `config/incontrol/rightclicks.json`. The first matching rule runs.

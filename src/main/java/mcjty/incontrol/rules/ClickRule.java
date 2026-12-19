@@ -337,7 +337,7 @@ public abstract class ClickRule extends RuleBase<ClickContext> {
         List<ItemStack> drops = Block.getDrops(original, level, pos, level.getBlockEntity(pos), click.player(), tool);
         if (level.setBlockAndUpdate(pos, replacement)) {
             drops.forEach(stack -> Block.popResource(level, pos, stack));
-            original.spawnAfterBreak(level, pos, tool, true);
+            original.spawnAfterBreak(level, pos, tool, true, click.player());
         }
     }
 

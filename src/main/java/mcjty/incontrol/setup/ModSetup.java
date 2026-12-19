@@ -42,6 +42,9 @@ public class ModSetup {
 
         NeoForge.EVENT_BUS.register(new ForgeEventHandlers());
         NeoForge.EVENT_BUS.register(new ClickEvents());
+
+        // Areas load before RulesManager reads the rest of the rule files.
+        FMLPaths.getOrCreateGameRelativePath(FMLPaths.CONFIGDIR.relative().resolve(InControl.MODID));
         RulesManager.setRulePath(FMLPaths.CONFIGDIR.get());
         SpawnerParser.setRulePath(FMLPaths.CONFIGDIR.get());
         EventsParser.setRulePath(FMLPaths.CONFIGDIR.get());

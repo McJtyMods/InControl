@@ -12,6 +12,7 @@ import mcjty.incontrol.events.EventsSystem;
 import mcjty.incontrol.rules.RulesManager;
 import mcjty.incontrol.spawner.SpawnerSystem;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -23,7 +24,7 @@ public class CmdReload implements Command<CommandSourceStack> {
 
     public static ArgumentBuilder<CommandSourceStack, ?> register(CommandDispatcher<CommandSourceStack> dispatcher) {
         return Commands.literal("reload")
-                .requires(Commands.hasPermission(Commands.LEVEL_MODERATORS))
+                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_MODERATORS))
                 .executes(CMD);
     }
 
