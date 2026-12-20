@@ -2,6 +2,7 @@ package mcjty.incontrol.data;
 
 import com.mojang.serialization.Codec;
 import mcjty.incontrol.InControl;
+import mcjty.incontrol.events.EventsSystem;
 import mcjty.incontrol.rules.PhaseRule;
 import mcjty.incontrol.rules.RulesManager;
 import net.minecraft.nbt.CompoundTag;
@@ -11,6 +12,7 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -24,6 +26,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
@@ -41,6 +44,7 @@ public class DataStorage extends SavedData {
     private final Map<String, Integer> numbers = new HashMap<>();
 
     private int checkCounter = 0;   // We only check every X ticks for efficiency
+    private boolean phasesInitialized;
 
     public DataStorage() {
     }
@@ -103,30 +107,31 @@ public class DataStorage extends SavedData {
     }
 
     public void tick(Level world) {
-        tickTime(world);
+        boolean notifyDayStarted = tickTime(world.getOverworldClockTime()) && EventsSystem.hasDayStartedRules();
 
-        checkCounter--;
-        if (checkCounter <= 0) {
+        // A dawn rule may depend on an automatic phase for the new day.
+        if (--checkCounter <= 0 || notifyDayStarted) {
             checkCounter = 10;
             tickPhases(world);
         }
+        if (notifyDayStarted && world instanceof ServerLevel level) {
+            EventsSystem.onDayStarted(level, daycounter);
+        }
     }
 
-    private void tickTime(Level world) {
-        long time = world.getOverworldClockTime() % 24000;
+    boolean tickTime(long dayTime) {
+        long time = dayTime % 24000;
         boolean day = time >= 0 && time < 12000;
-        if (isDay == null) {
-            isDay = day;
-            setDirty();
-        } else {
-            if (day != isDay) {
-                if (day) {    // New day
-                    daycounter++;
-                }
-                isDay = day;
-                setDirty();
-            }
+        if (isDay != null && isDay == day) {
+            return false;
         }
+        boolean started = isDay != null && day;
+        isDay = day;
+        if (started) {
+            daycounter++;
+        }
+        setDirty();
+        return started;
     }
 
     public Map<String, Integer> getNumbers() {
@@ -147,47 +152,33 @@ public class DataStorage extends SavedData {
     }
 
     public void setPhase(String phase, boolean value) {
-        if (value) {
-            if (phases.add(phase)) {
-                RulesManager.onPhaseChange();
-                setDirty();
-            }
-        } else {
-            if (phases.remove(phase)) {
-                RulesManager.onPhaseChange();
-                setDirty();
-            }
-        }
+        updatePhase(phase, value, true);
     }
 
     public void togglePhase(String phase) {
-        if (phases.contains(phase)) {
-            phases.remove(phase);
-        } else {
-            phases.add(phase);
+        setPhase(phase, !phases.contains(phase));
+    }
+
+    private void updatePhase(String phase, boolean active, boolean notify) {
+        boolean changed = active ? phases.add(phase) : phases.remove(phase);
+        if (changed) {
+            RulesManager.onPhaseChange();
+            setDirty();
+            if (notify) {
+                EventsSystem.onPhaseChanged(phase, active);
+            }
         }
-        RulesManager.onPhaseChange();
-        setDirty();
     }
 
     private void tickPhases(Level world) {
-        boolean dirty = false;
+        // The last rule for a name wins. Intermediate results are not transitions.
+        Map<String, Boolean> results = new LinkedHashMap<>();
         for (PhaseRule rule : RulesManager.phaseRules) {
-            if (rule.match(world)) {
-                if (phases.add(rule.getName())) {
-                    dirty = true;
-                }
-            } else {
-                if (phases.remove(rule.getName())) {
-                    dirty = true;
-                }
-            }
+            results.put(rule.getName(), rule.match(world));
         }
-        if (dirty) {
-            // We need to reevaluate the rules
-            RulesManager.onPhaseChange();
-            setDirty();
-        }
+        // Establish the initial state silently, even when it differs from the save.
+        results.forEach((phase, active) -> updatePhase(phase, active, phasesInitialized));
+        phasesInitialized = true;
     }
 
     private CompoundTag save() {

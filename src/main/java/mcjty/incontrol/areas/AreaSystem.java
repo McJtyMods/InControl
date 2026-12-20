@@ -5,6 +5,7 @@ import net.minecraft.world.level.LevelAccessor;
 import javax.annotation.Nullable;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.stream.Stream;
 
 public class AreaSystem {
 
@@ -15,8 +16,13 @@ public class AreaSystem {
     }
 
     public static void reloadRules() {
+        AreaPreview.clear();
         areas.clear();
         AreaParser.readRules("areas.json");
+    }
+
+    public static Stream<String> getAreaNames() {
+        return areas.keySet().stream();
     }
 
     @Nullable
