@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import mcjty.incontrol.ErrorHandler;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 public class EventsRule {
@@ -14,6 +15,9 @@ public class EventsRule {
     private final SpawnEventAction action;
     private final PhaseAction phaseAction;
     private final NumberAction numberAction;
+    private final MessageAction messageAction;
+    private final SoundAction soundAction;
+    private final ParticleAction particleAction;
     private final CommandAction commandAction;
 
     enum Cmd {
@@ -22,6 +26,9 @@ public class EventsRule {
         SPAWN,
         PHASE,
         NUMBER,
+        MESSAGE,
+        SOUND,
+        PARTICLE,
         CONDITIONS,
         COMMAND
     }
@@ -29,7 +36,7 @@ public class EventsRule {
     private static final Map<String, Cmd> COMMANDS = new HashMap<>();
     static {
         for (Cmd cmd : Cmd.values()) {
-            COMMANDS.put(cmd.name().toLowerCase(), cmd);
+            COMMANDS.put(cmd.name().toLowerCase(Locale.ROOT), cmd);
         }
     }
 
@@ -39,6 +46,9 @@ public class EventsRule {
         eventType = builder.eventType;
         phaseAction = builder.phaseAction;
         numberAction = builder.numberAction;
+        messageAction = builder.messageAction;
+        soundAction = builder.soundAction;
+        particleAction = builder.particleAction;
         commandAction = builder.commandAction;
     }
 
@@ -88,6 +98,9 @@ public class EventsRule {
                         builder.action(action);
                     }
                 }
+                case MESSAGE -> builder.messageAction = MessageAction.parse(object.get(attr));
+                case SOUND -> builder.soundAction = SoundAction.parse(object.get(attr));
+                case PARTICLE -> builder.particleAction = ParticleAction.parse(object.get(attr));
                 case COMMAND -> {
                     CommandAction action = CommandAction.parse(object);
                     if (action != null) {
@@ -108,33 +121,17 @@ public class EventsRule {
             ErrorHandler.error("No 'on' specified for events rule!");
             return;
         }
-        EventType et;
-        switch (type) {
-            case MOB_KILLED -> {
-                et = new EventTypeMobKilled();
-                if (!et.parse(parameters)) {
-                    return;
-                }
-            }
-            case BLOCK_BROKEN -> {
-                et = new EventTypeBlockBroken();
-                if (!et.parse(parameters)) {
-                    return;
-                }
-            }
-            case CUSTOM -> {
-                et = new EventTypeCustom();
-                if (!et.parse(parameters)) {
-                    return;
-                }
-            }
-            default -> {
-                ErrorHandler.error("Unknown event type '" + type + "' for events rule!");
-                return;
-            }
+        EventType eventType = switch (type) {
+            case AREA_ENTERED, AREA_LEFT -> new EventTypeArea(type);
+            case MOB_KILLED -> new EventTypeMobKilled();
+            case BLOCK_BROKEN -> new EventTypeBlockBroken();
+            case DAY_STARTED -> new EventTypeDayStarted();
+            case PHASE_CHANGED -> new EventTypePhaseChanged();
+            case CUSTOM -> new EventTypeCustom();
+        };
+        if (eventType.parse(parameters)) {
+            builder.eventType(eventType);
         }
-
-        builder.eventType(et);
     }
 
     public EventType getEventType() {
@@ -157,6 +154,18 @@ public class EventsRule {
         return numberAction;
     }
 
+    MessageAction getMessageAction() {
+        return messageAction;
+    }
+
+    SoundAction getSoundAction() {
+        return soundAction;
+    }
+
+    ParticleAction getParticleAction() {
+        return particleAction;
+    }
+
     public CommandAction getCommandAction() {
         return commandAction;
     }
@@ -167,6 +176,9 @@ public class EventsRule {
         private SpawnEventAction action;
         private PhaseAction phaseAction;
         private NumberAction numberAction;
+        private MessageAction messageAction;
+        private SoundAction soundAction;
+        private ParticleAction particleAction;
         private CommandAction commandAction;
         private EventType eventType;
 
