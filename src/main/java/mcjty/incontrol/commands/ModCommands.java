@@ -23,6 +23,7 @@ public class ModCommands {
                         .then(CmdPhases.register(dispatcher))
                         .then(CmdNumbers.register(dispatcher))
                         .then(CmdArea.register(dispatcher))
+                        .then(CmdViewArea.register())
                         .then(CmdSetPhase.register(dispatcher))
                         .then(CmdSetNumber.register(dispatcher))
                         .then(CmdClearPhase.register(dispatcher))

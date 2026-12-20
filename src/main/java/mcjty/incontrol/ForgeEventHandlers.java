@@ -1,5 +1,6 @@
 package mcjty.incontrol;
 
+import mcjty.incontrol.areas.AreaPreview;
 import mcjty.incontrol.areas.AreaSystem;
 import mcjty.incontrol.commands.ModCommands;
 import mcjty.incontrol.data.DataStorage;
@@ -34,6 +35,7 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 import java.util.HashMap;
@@ -62,6 +64,8 @@ public class ForgeEventHandlers {
     @SubscribeEvent
     public void onServerStopping(ServerStoppedEvent event) {
         loaded = false;
+        AreaPreview.clear();
+        EventsSystem.cleanup();
         SpawnDebug.setEnabled(false);
     }
 
@@ -159,6 +163,12 @@ public class ForgeEventHandlers {
             debug.remove(event.getEntity());
         }
         InControl.setup.cache.removeMob(event.getLevel(), event.getEntity());
+    }
+
+    @SubscribeEvent
+    public void onServerTick(ServerTickEvent.Post event) {
+        EventsSystem.onServerTick(event.getServer());
+        AreaPreview.tick(event.getServer());
     }
 
     @SubscribeEvent

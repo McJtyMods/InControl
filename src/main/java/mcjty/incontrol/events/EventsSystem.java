@@ -1,5 +1,6 @@
 package mcjty.incontrol.events;
 
+import mcjty.incontrol.ErrorHandler;
 import mcjty.incontrol.data.DataStorage;
 import mcjty.incontrol.mob.DefaultMob;
 import net.minecraft.commands.CommandSourceStack;
@@ -7,7 +8,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
@@ -24,6 +27,7 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 import javax.annotation.Nullable;
 import java.util.*;
+import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 
 import static mcjty.incontrol.tools.rules.RuleBase.DEFAULT_NAME;
@@ -37,18 +41,25 @@ public class EventsSystem {
     // A map indexed by mob type that contains all rules for that mob type
     private static final Map<ResourceLocation, List<EventsRule>> rulesByMob = new HashMap<>();
 
+    private static final AreaTracker areas = new AreaTracker();
+
+    private record PhaseChange(String phase, boolean active) {}
+
+    private static final int MAX_CHAINED_CHANGES = 256;
+    private static final Deque<PhaseChange> phaseChanges = new ArrayDeque<>();
+
     private static final Random rnd = new Random();
 
     public static Mob busySpawning = null;
 
     public static void reloadRules() {
-        customEventMap.clear();
-        rules.clear();
-        rulesByMob.clear();
+        cleanup();
         EventsParser.readRules("events.json");
     }
 
     public static void cleanup() {
+        areas.clear();
+        phaseChanges.clear();
         customEventMap.clear();
         rules.clear();
         rulesByMob.clear();
@@ -59,6 +70,32 @@ public class EventsSystem {
         if (rule.getEventType() instanceof EventTypeMobKilled mobKilled) {
             for (ResourceLocation mob : mobKilled.getMobs()) {
                 rulesByMob.computeIfAbsent(mob, k -> new ArrayList<>()).add(rule);
+            }
+        } else if (rule.getEventType() instanceof EventTypeArea area) {
+            areas.watch(area.getArea());
+        }
+    }
+
+    public static void onServerTick(MinecraftServer server) {
+        if (areas.isEmpty()) {
+            return;
+        }
+        // Snapshot all dimensions before running commands that can move players.
+        Map<UUID, AreaTracker.Position> positions = new LinkedHashMap<>();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            positions.put(player.getUUID(), new AreaTracker.Position(player.level().dimension(), player.blockPosition()));
+        }
+        for (AreaTracker.Crossing crossing : areas.update(positions)) {
+            ServerLevel level = server.getLevel(crossing.area().dimension());
+            if (level == null) {
+                continue;
+            }
+            ServerPlayer player = server.getPlayerList().getPlayer(crossing.player());
+            for (EventsRule rule : rules.getOrDefault(crossing.type(), List.of())) {
+                EventTypeArea type = (EventTypeArea) rule.getEventType();
+                if (type.matches(crossing) && checkConditions(rule, level)) {
+                    doActions(rule, crossing.pos(), level, player);
+                }
             }
         }
     }
@@ -81,11 +118,23 @@ public class EventsSystem {
         }
     }
 
-    private static void doActions(EventsRule rule, BlockPos pos, ServerLevel level, @Nullable Entity player) {
+    private static void doActions(EventsRule rule, BlockPos pos, ServerLevel level, @Nullable Entity actor) {
         doSpawnAction(rule, pos, level);
         doPhaseAction(rule, level);
         doNumberAction(rule, level);
-        doCommandAction(rule, pos, level, player);
+        MessageAction message = rule.getMessageAction();
+        if (message != null) {
+            message.deliver(level, actor);
+        }
+        SoundAction sound = rule.getSoundAction();
+        if (sound != null) {
+            sound.target().deliver(level, pos, actor, sound::send);
+        }
+        ParticleAction particle = rule.getParticleAction();
+        if (particle != null) {
+            particle.target().deliver(level, pos, actor, particle::send);
+        }
+        doCommandAction(rule, pos, level, actor);
     }
 
     private static void doCommandAction(EventsRule rule, BlockPos pos, ServerLevel level, @Nullable Entity player) {
@@ -240,11 +289,57 @@ public class EventsSystem {
         }
     }
 
+    public static boolean hasDayStartedRules() {
+        return rules.containsKey(EventType.Type.DAY_STARTED);
+    }
+
+    public static void onDayStarted(ServerLevel level, int day) {
+        for (EventsRule rule : rules.getOrDefault(EventType.Type.DAY_STARTED, List.of())) {
+            EventTypeDayStarted type = (EventTypeDayStarted) rule.getEventType();
+            if (type.matches(day) && checkConditions(rule, level)) {
+                doActions(rule, level.getSharedSpawnPos(), level, null);
+            }
+        }
+    }
+
+    public static void onPhaseChanged(String phase, boolean active) {
+        if (rules.containsKey(EventType.Type.PHASE_CHANGED)) {
+            phaseChanges.addLast(new PhaseChange(phase, active));
+        }
+    }
+
+    static void dispatchPhaseChanges(BiConsumer<String, Boolean> handler) {
+        // Process all original changes. Bound the extra work if actions keep flipping phases.
+        int remaining = phaseChanges.size() + MAX_CHAINED_CHANGES;
+        while (!phaseChanges.isEmpty()) {
+            PhaseChange change = phaseChanges.removeFirst();
+            if (remaining-- == 0) {
+                phaseChanges.clear();
+                ErrorHandler.error("Too many chained phase_changed events at '" + change.phase() + "'. Check events.json for a loop.");
+                return;
+            }
+            handler.accept(change.phase(), change.active());
+        }
+    }
+
+    private static void handlePhaseChange(ServerLevel level, String phase, boolean active) {
+        for (EventsRule rule : rules.get(EventType.Type.PHASE_CHANGED)) {
+            EventTypePhaseChanged type = (EventTypePhaseChanged) rule.getEventType();
+            if (type.matches(phase, active) && checkConditions(rule, level)) {
+                doActions(rule, level.getSharedSpawnPos(), level, null);
+            }
+        }
+    }
+
     private record ScheduledCustomEvent(BlockPos pos, String name) {}
 
     private static Map<Level, List<ScheduledCustomEvent>> customEventMap = new HashMap<>();
 
     public static void onLevelTick(LevelTickEvent.Pre event) {
+        // Phases belong to the save. Dispatch once, after all automatic phases were evaluated.
+        if (event.getLevel().dimension() == Level.OVERWORLD && !phaseChanges.isEmpty()) {
+            dispatchPhaseChanges((phase, active) -> handlePhaseChange((ServerLevel) event.getLevel(), phase, active));
+        }
         List<ScheduledCustomEvent> events = customEventMap.get(event.getLevel());
         if (events != null && !events.isEmpty()) {
             // Make a copy of events and loop over the copy

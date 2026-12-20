@@ -59,8 +59,12 @@ dependencies {
     testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"
 }
 
-test {
-    useJUnitPlatform()
+// Registry-backed event actions need Minecraft and NeoForge initialized in JUnit.
+subsystems.conventions.runs.shouldDefaultTestTaskBeReused.set(true)
+runs {
+    junit {
+        unitTestSource sourceSets.test
+    }
 }
 
 modpublisher(['game-stages', 'the-lost-cities'], [], ['the-lost-cities'], [], [])
