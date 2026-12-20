@@ -52,9 +52,12 @@ dependencies {
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
 
-test {
-    useJUnitPlatform()
-    jvmArgs '--enable-native-access=ALL-UNNAMED'
+// Registry-backed event actions need Minecraft and NeoForge initialized in JUnit.
+subsystems.conventions.runs.shouldDefaultTestTaskBeReused.set(true)
+runs {
+    junit {
+        unitTestSource sourceSets.test
+    }
 }
 
 modpublisher(['game-stages', 'the-lost-cities'], [], ['the-lost-cities'], [], [])

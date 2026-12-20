@@ -1302,6 +1302,10 @@ public class GenericRuleEvaluator {
         }
 
         if (count instanceof Integer c) {
+            if (c <= 0) {
+                ErrorHandler.error("Ignoring 'daycount'. Expected a positive interval, got " + c);
+                return;
+            }
             checks.add((event, query) -> {
                 LevelAccessor world = query.getWorld(event);
                 DataStorage data = DataStorage.getData(Tools.getServerWorld(world));
