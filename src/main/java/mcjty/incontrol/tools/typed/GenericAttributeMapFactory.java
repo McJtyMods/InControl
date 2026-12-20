@@ -123,7 +123,13 @@ public class GenericAttributeMapFactory {
                                 if (prim.isString()) {
                                     map.setNonnull(key, prim.getAsString());
                                 } else if (prim.isNumber()) {
-                                    map.setNonnull(key, "" + prim.getAsInt());
+                                    // Keep intervals distinct from expressions. getAsInt() can truncate or wrap.
+                                    try {
+                                        map.setNonnull(key, Integer.valueOf(prim.getAsString()));
+                                    } catch (NumberFormatException e) {
+                                        ErrorHandler.error("Ignoring '" + key.name() + "' in " + file
+                                                + ". Expected a 32-bit integer, got " + prim);
+                                    }
                                 } else {
                                     throw new RuntimeException("Bad type for key '" + key.name() + "'!");
                                 }

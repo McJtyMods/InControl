@@ -97,18 +97,22 @@ public record Area(ResourceKey<Level> dimension, String name, Type type, BlockPo
     }
 
     private boolean isInCylinder(int x, int y, int z) {
-        int dx = Math.abs(x - center.getX());
-        int dy = Math.abs(y - center.getY());
-        int dz = Math.abs(z - center.getZ());
-        return (dx * dx) / (dimx * dimx) + (dz * dz) / (dimz * dimz) <= 1 && dy <= dimy;
+        return dimx != 0 && dimz != 0 && Math.abs(y - center.getY()) <= dimy
+                && squaredDistance(x, center.getX(), dimx) + squaredDistance(z, center.getZ(), dimz) <= 1;
     }
-    
+
     private boolean isInEllipsoid(int x, int y, int z) {
-        int dx = Math.abs(x - center.getX());
-        int dy = Math.abs(y - center.getY());
-        int dz = Math.abs(z - center.getZ());
-        return (dx * dx) / (dimx * dimx) + (dy * dy) / (dimy * dimy) + (dz * dz) / (dimz * dimz) <= 1;
+        return dimx != 0 && dimy != 0 && dimz != 0
+                && squaredDistance(x, center.getX(), dimx) + squaredDistance(y, center.getY(), dimy)
+                + squaredDistance(z, center.getZ(), dimz) <= 1;
     }
+
+    // Keep the existing per-axis integer rounding, but avoid overflow beyond 46340 blocks.
+    private static long squaredDistance(int coordinate, int center, int radius) {
+        long offset = (long) coordinate - center;
+        return offset * offset / ((long) radius * radius);
+    }
+
     enum Type {
         BOX,
         SPHERE,

@@ -1,5 +1,6 @@
 package mcjty.incontrol;
 
+import mcjty.incontrol.areas.AreaPreview;
 import mcjty.incontrol.areas.AreaSystem;
 import mcjty.incontrol.commands.ModCommands;
 import mcjty.incontrol.data.DataStorage;
@@ -67,6 +68,8 @@ public class ForgeEventHandlers {
     @SubscribeEvent
     public void onServerStopping(ServerStoppedEvent event) {
         loaded = false;
+        AreaPreview.clear();
+        EventsSystem.cleanup();
         SpawnDebug.setEnabled(false);
     }
 
@@ -164,6 +167,14 @@ public class ForgeEventHandlers {
             debug.remove(event.getEntity());
         }
         InControl.setup.cache.removeMob(event.getLevel(), event.getEntity());
+    }
+
+    @SubscribeEvent
+    public void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase == TickEvent.Phase.END) {
+            EventsSystem.onServerTick(event.getServer());
+            AreaPreview.tick(event.getServer());
+        }
     }
 
     @SubscribeEvent

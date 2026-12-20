@@ -3,6 +3,281 @@ Be In Control of Mob Spawns and others
 
 You can find the documentation for InControl here: [InControl Documentation](https://mcjty.eu/docs/mods/control-mods)
 
+## Messages, sounds and particles on Forge 1.20.1
+
+In `config/incontrol/events.json`, this rule counts zombie kills across
+the save. Only the killer sees the new total and hears the chime.
+Everyone nearby can see the particles where the zombie died.
+
+```json
+[
+  {
+    "on": "mob_killed",
+    "parameters": {"mob": "minecraft:zombie", "player": true},
+    "number": {"name": "zombies", "value": "+1"},
+    "message": {"text": "Zombies defeated: {number:zombies}", "actionbar": true},
+    "sound": {"id": "minecraft:entity.experience_orb.pickup", "to": "actor", "pitch": 1.25},
+    "particle": {"id": "minecraft:happy_villager", "count": 12, "spread": 0.4, "offset": [0, 0.5, 0]}
+  }
+]
+```
+
+Each rule can use each action once. The order is `spawn`, `phase`,
+`number`, `message`, `sound`, `particle`, then `command`, regardless of
+the order of JSON fields.
+
+### Choosing who receives an action
+
+All three actions accept `to` in their object form.
+
+| `to` | Who receives it |
+|---|---|
+| `actor` | The player who broke the block, killed the mob or crossed the boundary |
+| `area:crypt` | Players currently inside the named In Control area in its dimension |
+| `dimension` | Players in the event dimension |
+| `all` | All online players, including players in other dimensions |
+
+A plain `"message": "Welcome!"` sends private chat to the actor.
+Without a player, `to: actor` does nothing. This includes `custom`,
+`day_started`, `phase_changed`, a disconnect and a kill by a mob.
+Choose an audience explicitly for those events. For example, announce
+dawn to everyone and play a bell only for occupants of the `crypt` area
+defined below.
+
+```json
+[
+  {
+    "on": "day_started",
+    "message": {"to": "all", "text": "Day {day} has begun."},
+    "sound": {"to": "area:crypt", "id": "minecraft:block.bell.use", "source": "block"}
+  }
+]
+```
+
+Use `actionbar: true` to show the message above the hotbar. Literal text
+and translation arguments accept `{actor}` (empty if absent), `{day}` and
+`{number:name}` (zero if unset). For client-side translation, use
+`"message": {"translate": "pack.bounty", "with": ["{actor}", "{number:remaining}"]}`
+and supply a language entry such as `"pack.bounty": "%1$s has %2$s kills left"`
+in the resource pack.
+
+### Choosing where sounds and particles play
+
+Without `to`, `"sound": "minecraft:block.bell.use"` and
+`"particle": "minecraft:flame"` play at the event block for nearby players.
+With `to`, each recipient gets the effect at their own position by default.
+Override the location with `at` independently of the audience.
+
+- `origin` uses the event block center. Global day and phase events use
+  Overworld spawn. For example, `"particle": {"id": "minecraft:flame", "to": "actor", "at": "origin"}`
+  makes the particles at the original block visible only to the actor.
+- `actor` uses the causing entity's current position and skips the effect
+  if there is no actor.
+- `recipient` requires `to` and uses each recipient's feet.
+
+Positional effects respect normal Minecraft distance and dimension limits.
+Use a registered sound ID. `volume` and `pitch` default to 1. `source`
+uses the sound categories from `/playsound` and defaults to `master`.
+Particle IDs accept `/particle` options such as `"minecraft:dust 1 0 0 1"`.
+`count` defaults to 1 and accepts 1 through 4096. `offset` moves the center
+by `[x, y, z]` blocks. `spread` accepts one value or three axis values.
+Offset, spread and `speed` default to zero.
+
+## Upgrading packs that use daycount on Forge 1.20.1
+
+Starting with 1.20-9.7.0, check `conditions.daycount` in `phases.json`
+and `daycount` in `spawn.json` and `summonaid.json`. Earlier 1.20.1
+versions reported an unknown expression for an integer and ignored that
+condition. The other conditions still applied.
+
+- Keep `"daycount": 7` to match days 0, 7, 14 and so on. Add
+  `"mindaycount": 1` to exclude day 0. Use `"daycount": "eq(7)"` for
+  day 7 alone. Existing expressions such as `"repeat(7,0,0)"` still work.
+- If you relied on the interval being ignored, remove just `daycount`.
+  Otherwise a phase may turn off between matching days, or a spawn or
+  reinforcement rule may stop matching and let a later rule take effect.
+- Use a positive integer without quotes. A quoted number like `"7"`
+  is still an invalid expression. Zero, negative, fractional and
+  out-of-range intervals are reported and ignored.
+
+## Setting counters on Forge 1.20.1
+
+Starting with In Control 1.20-9.7.0, a leading integer sets the counter.
+An initial operator changes its current value. Operations run from left
+to right in both `number` and `changenumber`.
+
+| Goal | In `events.json` | In a rule such as `spawn.json` |
+|---|---|---|
+| Reset to zero | `"number": {"name": "kills", "value": "0"}` | `"changenumber": "kills=0"` |
+| Set to ten | `"number": {"name": "kills", "value": "10"}` | `"changenumber": "kills=10"` |
+| Add ten | `"number": {"name": "kills", "value": "+10"}` | `"changenumber": "kills=+10"` |
+
+Earlier builds skipped the first digit of an assignment. Check any
+expressions starting with a digit when upgrading. For example, `"123"`
+used to set 23 and now sets 123. A single digit used to be rejected.
+Both `"010"` and `"*0+10"` still set ten. To support older builds too,
+use `"*0+10"` to set ten and `"*0"` to reset to zero.
+
+## Starting a new day on Forge 1.20.1
+
+Use `day_started` in `config/incontrol/events.json` to run actions once
+per save each time In Control counts a new day. This example refills
+the bounty pool to ten each morning and announces every seventh day.
+
+```json
+[
+  {
+    "on": "day_started",
+    "number": {"name": "bounties", "value": "10"}
+  },
+  {
+    "on": "day_started",
+    "parameters": {"daycount": 7},
+    "command": ["say The weekly market is open!"]
+  }
+]
+```
+
+- Omit `parameters` for every dawn. A positive integer `daycount` matches
+  multiples of that number, so `7` matches days 7, 14, 21 and so on.
+  Use `"daycount": "eq(7)"` for day 7 alone. The optional `mindaycount`
+  includes its lower bound and `maxdaycount` excludes its upper bound.
+- In Control counts a transition from night to day in the Overworld,
+  including sleep and `/time set day` at night. A new world starts at
+  day 0 without an event. Reloading rules, setting `/incontrol days`
+  directly or jumping from daytime to daytime does not trigger it.
+- Automatic phases update before these rules run. Rules run in file
+  order using the day number at dawn. Spawns and relative commands use
+  the Overworld spawn point. There is no player for `@s`.
+
+## Entering and leaving areas on Forge 1.20.1
+
+Use the name of an existing In Control area in `parameters.area`.
+For example, define a crypt in `config/incontrol/areas.json`.
+
+```json
+[
+  {
+    "name": "crypt", "dimension": "minecraft:overworld", "type": "box",
+    "x": 100, "y": 40, "z": 200, "dimx": 12, "dimy": 5, "dimz": 12
+  }
+]
+```
+
+In `config/incontrol/events.json`, start the encounter when the first
+player arrives, welcome each visitor and end it when the last player leaves.
+
+```json
+[
+  {
+    "on": "area_entered",
+    "parameters": {"area": "crypt", "first": true},
+    "phase": {"names": "crypt_active"},
+    "number": {"name": "crypt_visits", "value": "+1"}
+  },
+  {
+    "on": "area_entered",
+    "parameters": {"area": "crypt"},
+    "message": "You hear footsteps in the crypt."
+  },
+  {
+    "on": "area_left",
+    "parameters": {"area": "crypt", "last": true},
+    "phase": {"names": "crypt_active", "set": false}
+  }
+]
+```
+
+- Omit `first` or `last` to match every arrival or departure. Use
+  `"first": false` for arrivals while someone else is inside, or
+  `"last": false` for departures that leave someone inside.
+- `playersbefore` and `playersafter` optionally match exact player counts.
+  For instance, `{"area":"crypt","playersafter":3}` on `area_entered`
+  matches the third arrival. All matching rules for a crossing run in file order.
+- Spawns, relative commands and dimension checks use the first block
+  inside for entry and the last block inside for exit. `@s` is the player
+  who crossed. Logging in inside counts as an arrival. Disconnecting
+  inside counts as a departure with no player available for `@s`.
+- In Control checks the block at each online player's feet at the end of
+  each server tick. Teleports and dimension changes count. A visit entirely
+  between two checks is invisible. Overlapping areas work independently.
+  The first check after loading or reloading records occupants silently.
+- When players swap places in a tick, arrivals count toward occupancy
+  before departures so the room stays occupied. Exit actions run before
+  entry actions, including when moving between dimensions.
+
+### Previewing an area
+
+After `/incontrol reload`, stand near the crypt in the Overworld and run
+`/incontrol viewarea crypt`. Only you see the cyan particles. They trace
+the outer edges of the included blocks and the boundary at your feet.
+For cylinders and spheres the outline follows the same block rounding
+as the rules, so it can have corners.
+
+| Command | Effect |
+| --- | --- |
+| `/incontrol viewarea crypt` | Preview the area for 30 seconds. |
+| `/incontrol viewarea crypt 90` | Preview it for 90 seconds. |
+| `/incontrol viewarea off` | Stop sending particles. Existing ones fade away. |
+
+Use Tab to complete names from `areas.json`. Quote names with spaces.
+To preview an area named `off`, use `/incontrol viewarea "off"`.
+Like `/incontrol area`, this requires permission level 2. You can also
+use `/ctrl viewarea`. No client mod is required.
+
+Only lines within 64 blocks of you appear. Move towards the boundary if
+you're deep inside a large area. Starting another preview replaces yours.
+Changing dimensions, disconnecting or reloading In Control rules ends it.
+
+## Phase changes for Forge 1.20.1
+
+Use `phase_changed` in `config/incontrol/events.json` to run actions when
+a named phase starts or ends. This example counts sieges and announces
+both the start and the end.
+
+```json
+[
+  {
+    "on": "phase_changed",
+    "parameters": {"phase": "siege", "active": true},
+    "number": {"name": "sieges", "value": "+1"},
+    "command": ["say The siege has begun!"]
+  },
+  {
+    "on": "phase_changed",
+    "parameters": {"phase": "siege", "active": false},
+    "command": ["say The siege is over."]
+  }
+]
+```
+
+Set `parameters.phase` to one phase name. Use `active: true` for the
+start, `active: false` for the end, or omit `active` to match both.
+This works with commands, rule actions (including toggles) and automatic
+changes from `phases.json`. Setting an already active phase or clearing
+an inactive one does nothing. Loading a save and the first automatic
+phase check establish the starting state silently.
+
+Changes run in order at the start of the Overworld tick, after automatic
+phase checks. Each change runs once for the whole save. `active` matches
+the recorded change even if the phase changed again before delivery.
+Regular `conditions` check the current state when the rule runs. For
+example, a rule that requires `"conditions": {"phase": "siege"}` will
+usually skip the end of a siege.
+
+The usual `spawn`, `phase`, `number` and `command` actions are available.
+Spawns and commands use the Overworld spawn point. There is no source
+entity for `@s`. For a player-relative command, use a selector such as
+`execute as @a at @s run ...`. Changes caused by these actions join
+the end of the queue. To stop loops, In Control allows up to 256 extra
+changes during one pass, then reports an error and drops the remaining
+notifications. Reloading the rules also discards pending changes.
+
+To try the example, leave `siege` out of `phases.json`, run
+`/incontrol reload`, then run `/incontrol setphase siege` twice and
+`/incontrol clearphase siege` once. You should see two announcements
+and the `sieges` count in `/incontrol numbers` should increase by one.
+
 ## Click rules for Forge 1.20.1
 
 Put a JSON array in `config/incontrol/leftclicks.json` or
