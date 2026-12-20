@@ -41,12 +41,7 @@ public record NumberAction(String name, List<Action> actions) {
 
     @Nullable
     private static List<Action> parseActions(String value) {
-        // Parse value as a string with the following format:
-        // [<operator><number>]+
-        // Example: *30+2
-        // This means: multiply by 30 and add 2
-        // Example: 60-1
-        // This means: Take 60 and subtract 1
+        // A leading number sets the starting value. Apply each operation from left to right.
         List<Action> actions = new ArrayList<>();
         value = value.trim();
         int pos = 0;
@@ -61,7 +56,8 @@ public record NumberAction(String name, List<Action> actions) {
                 ErrorHandler.error("Invalid number action '" + value + "'!");
                 return null;
             }
-            pos++;
+            // SET has no symbol, so its first digit belongs to the operand.
+            pos += operator.symbol.length();
             int start = pos;
             while (pos < value.length() && Character.isDigit(value.charAt(pos))) {
                 pos++;
