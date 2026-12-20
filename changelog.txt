@@ -1,3 +1,20 @@
+26.4-13.1.0:
+New events in events.json
+- `phase_changed` lets you react to the start of a named phase, its end or both.
+- `area_entered` runs when a player enters a named area. Set `parameters.first` to `true` to match only the first arrival.
+- `area_left` runs when a player leaves a named area. Set `parameters.last` to `true` to match only the last departure.
+- `day_started` runs at dawn, including after sleep. Choose every morning, a specific day or an interval such as every seven days.
+New actions in events.json
+- `message` sends chat or action bar messages with support for translations and live counter values.
+- `sound` plays a sound for selected players, such as everyone in a named area. You can adjust the volume and pitch.
+- `particle` shows particles at the event location or at a player's position. You can adjust the count, spread and speed.
+Area previews
+- `/incontrol viewarea <name> [seconds]` outlines an area with particles only you can see. The preview lasts 30 seconds by default. Use `/incontrol viewarea off` to stop it early.
+Fixes
+- `number` in events.json and `changenumber` no longer drop the first digit of an assignment. `"10"` now sets the counter to 10 and `"60-1"` gives 59. Existing `"*0+10"` resets still work.
+- Numeric `daycount` now works in phases.json and spawn.json. A value of 7 matches days 0, 7, 14 and so on. If your pack relied on the interval being ignored, remove just `daycount` from those rules.
+- Cylindrical and spherical areas no longer match distant positions. A zero radius on a curved axis no longer causes a crash.
+
 26.4-13.0.0:
 - Port to Minecraft 26.4 on NeoForge.
 
