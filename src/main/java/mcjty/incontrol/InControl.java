@@ -1,5 +1,6 @@
 package mcjty.incontrol;
 
+import mcjty.incontrol.areas.AreaPreview;
 import mcjty.incontrol.commands.ModCommands;
 import mcjty.incontrol.events.EventsSystem;
 import mcjty.incontrol.platform.RuleEvents.*;
@@ -41,6 +42,7 @@ public class InControl implements ModInitializer {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             HANDLERS.onServerStopping();
             FabricEventHandlers.tickCounters.clear();
+            AreaPreview.clear();
             EventsSystem.cleanup();
             StructureCache.CACHE.clean();
             setup.cache = new mcjty.incontrol.rules.support.RuleCache();
@@ -49,6 +51,8 @@ public class InControl implements ModInitializer {
         ServerTickEvents.START_LEVEL_TICK.register(level -> HANDLERS.onWorldTick(new LevelTickEvent.Pre(level)));
         ServerTickEvents.END_SERVER_TICK.register(server -> server.getPlayerList().getPlayers().forEach(player ->
                 HANDLERS.onPlayerTick(new PlayerTickEvent.Post(player))));
+        ServerTickEvents.END_SERVER_TICK.register(EventsSystem::onServerTick);
+        ServerTickEvents.END_SERVER_TICK.register(AreaPreview::tick);
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
             if (entity instanceof LivingEntity && !(entity instanceof Player)) setup.cache.addMob(level, entity);
         });
