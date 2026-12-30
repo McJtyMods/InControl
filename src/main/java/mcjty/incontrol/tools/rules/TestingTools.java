@@ -7,6 +7,8 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.DataResult;
 import mcjty.incontrol.ErrorHandler;
 import mcjty.incontrol.InControl;
+import mcjty.incontrol.compat.EnergySupport;
+import mcjty.incontrol.setup.ModSetup;
 import mcjty.incontrol.tools.varia.Tools;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -276,8 +278,7 @@ public class TestingTools {
     }
 
     private static int getEnergy(ItemStack stack) {
-        var storage = team.reborn.energy.api.EnergyStorage.ITEM.find(stack, net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext.withConstant(stack));
-        return storage == null ? 0 : (int) Math.min(Integer.MAX_VALUE, storage.getAmount());
+        return ModSetup.teamRebornEnergy ? EnergySupport.getEnergy(stack) : 0;
     }
 
     public static boolean contains(LevelAccessor world, BlockPos pos, @Nullable Direction side, @Nonnull List<Predicate<ItemStack>> matchers) {
@@ -293,9 +294,8 @@ public class TestingTools {
     }
 
     public static int getEnergy(LevelAccessor world, BlockPos pos, @Nullable Direction side) {
-        if (!(world instanceof ServerLevel level)) return 0;
-        var storage = team.reborn.energy.api.EnergyStorage.SIDED.find(level, pos, side);
-        return storage == null ? 0 : (int) Math.min(Integer.MAX_VALUE, storage.getAmount());
+        if (!ModSetup.teamRebornEnergy || !(world instanceof ServerLevel level)) return 0;
+        return EnergySupport.getEnergy(level, pos, side);
     }
 
     private static List<Predicate<CompoundTag>> getNbtMatchers(JsonObject obj) {

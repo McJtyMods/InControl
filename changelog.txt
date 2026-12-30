@@ -1,3 +1,6 @@
+26.3-12.2.1-fabric:
+- Fixed a problem that could prevent vanilla clients from joining Fabric servers running In Control. Energy conditions still work when another mod provides Team Reborn Energy.
+
 26.3-12.2.0-fabric:
 New events in events.json
 - `phase_changed` lets you react to the start of a named phase, its end or both.
