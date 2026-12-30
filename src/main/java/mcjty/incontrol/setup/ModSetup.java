@@ -29,6 +29,7 @@ public class ModSetup {
     public static boolean enigma = false;
     public static boolean customnpcs = false;
     public static boolean kubejs = false;
+    public static boolean teamRebornEnergy = false;
 
     private Logger logger;
     public RuleCache cache = new RuleCache();
@@ -60,6 +61,7 @@ public class ModSetup {
         enigma = FabricLoader.getInstance().isModLoaded("enigma");
         customnpcs = FabricLoader.getInstance().isModLoaded("customnpcs");
         kubejs = FabricLoader.getInstance().isModLoaded("kubejs");
+        teamRebornEnergy = FabricLoader.getInstance().isModLoaded("team_reborn_energy");
 
         if (ModSetup.lostcities) {
             LostCitySupport.register();

@@ -1,10 +1,12 @@
 # InControl for Fabric 1.21.1
 
-Fabric port of InControl 10.5.0. Controls mob spawning and despawning, loot, experience, player effects, block and entity interactions, phases, areas, and custom world events using the existing InControl JSON rules and commands.
+Fabric port of InControl 10.5.1. Controls mob spawning and despawning, loot, experience, player effects, block and entity interactions, phases, areas, and custom world events using the existing InControl JSON rules and commands.
 
-Requires Minecraft **1.21.1**, **Java 21**, **Fabric Loader 0.16.14 or newer**, and **Fabric API 0.116.6+1.21.1 or newer for 1.21.1**. Team Reborn Energy 4.1.0 is included in the mod jar for energy conditions.
+Requires Minecraft **1.21.1**, **Java 21**, **Fabric Loader 0.16.14 or newer**, and **Fabric API 0.116.6+1.21.1 or newer for 1.21.1**.
 
-Install the built mod jar and Fabric API in `mods/`. Rules remain in `config/incontrol/` with the same filenames and syntax. Server settings remain in `<world>/serverconfig/incontrol-server.toml`; `defaultconfigs/incontrol-server.toml` supplies defaults for new worlds. `/incontrol reload` reloads both rules and server settings. Fabric inventory and energy conditions use Fabric Transfer API and Team Reborn Energy providers. Use Fabric's `c:` convention tags in rules that previously referenced Forge tags.
+Install the built mod jar and Fabric API in `mods/`. Rules remain in `config/incontrol/` with the same filenames and syntax. Server settings remain in `<world>/serverconfig/incontrol-server.toml`. New worlds use the defaults from `defaultconfigs/incontrol-server.toml`. `/incontrol reload` reloads both rules and server settings. Inventory conditions use the Fabric Transfer API. Use Fabric's `c:` convention tags in rules that previously referenced Forge tags.
+
+Team Reborn Energy is optional. If another mod provides it, `energy` conditions read the energy stored in items and blocks. Without it, these conditions read zero, just as they do for items and blocks without energy storage.
 
 [InControl documentation](https://mcjty.eu/docs/mods/control-mods)
 
@@ -479,7 +481,7 @@ Keep that file in separate checkouts. The compilation toolchain alone does not s
 JAVA_HOME=/path/to/jdk-21 ./gradlew build
 ```
 
-The installable jar is `build/libs/incontrol-1.21.1-10.5.0-fabric.jar`; the `-sources.jar` is for development.
+The installable jar is `build/libs/incontrol-1.21.1-10.5.1-fabric.jar`. The `-sources.jar` is for development.
 
 ## Publishing
 

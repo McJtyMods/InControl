@@ -1,3 +1,6 @@
+1.21.1-10.5.1-fabric:
+- Team Reborn Energy is now optional. Item and block energy conditions still work when another mod provides it and read zero otherwise.
+
 1.21.1-10.5.0-fabric:
 New events in events.json
 - `phase_changed` lets you react to the start of a named phase, its end or both.
