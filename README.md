@@ -1,10 +1,12 @@
 # InControl for Fabric 26.1.2
 
-Fabric port of InControl 10.6.0. Controls mob spawning and despawning, loot, experience, player effects, block and entity interactions, phases, areas, and custom world events using the existing InControl JSON rules and commands.
+Fabric port of InControl 10.6.1. Controls mob spawning and despawning, loot, experience, player effects, block and entity interactions, phases, areas, and custom world events using the existing InControl JSON rules and commands.
 
-Requires Minecraft **26.1.2**, **Java 25**, **Fabric Loader 0.19.3 or newer**, and **Fabric API 0.155.3+26.1.2 or newer for 26.1.2**. Team Reborn Energy 5.0.0 is included in the mod jar for energy conditions.
+Requires Minecraft **26.1.2**, **Java 25**, **Fabric Loader 0.19.3 or newer**, and **Fabric API 0.155.3+26.1.2 or newer for 26.1.2**.
 
-Install the built mod jar and Fabric API in `mods/`. Rules remain in `config/incontrol/` with the same filenames and syntax. Server settings remain in `<world>/serverconfig/incontrol-server.toml`; `defaultconfigs/incontrol-server.toml` supplies defaults for new worlds. `/incontrol reload` reloads both rules and server settings. Fabric inventory and energy conditions use Fabric Transfer API and Team Reborn Energy providers. Use Fabric's `c:` convention tags in rules that previously referenced Forge tags.
+Install the built mod jar and Fabric API in `mods/`. Rules remain in `config/incontrol/` with the same filenames and syntax. Server settings remain in `<world>/serverconfig/incontrol-server.toml`. New worlds use the defaults from `defaultconfigs/incontrol-server.toml`. `/incontrol reload` reloads both rules and server settings. Inventory conditions use the Fabric Transfer API. Use Fabric's `c:` convention tags in rules that previously referenced Forge tags.
+
+Team Reborn Energy is optional. If another mod provides it, `energy` conditions read the energy stored in items and blocks. Without it, these conditions read zero, just as they do for items and blocks without energy storage.
 
 [InControl documentation](https://mcjty.eu/docs/mods/control-mods)
 
@@ -465,7 +467,7 @@ clears them.
 
 ## Build
 
-Run `./gradlew build` in this checkout or `./gradlew :InControl:build` in the workspace root with Java 25. The installable jar is `build/libs/incontrol-fabric-26.1.2-10.6.0-fabric.jar`. Use the `-sources.jar` for development.
+Run `./gradlew build` in this checkout or `./gradlew :InControl:build` in the workspace root with Java 25. The installable jar is `build/libs/incontrol-fabric-26.1.2-10.6.1-fabric.jar`. Use the `-sources.jar` for development.
 
 Minecraft 26.1.2 uses unobfuscated names. Gradle 9.5.1 and Loom 1.17.17 build the mod with the `jar` task.
 
