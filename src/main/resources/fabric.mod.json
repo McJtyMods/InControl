@@ -14,5 +14,6 @@
   },
   "mixins": ["incontrol.mixins.json"],
   "accessWidener": "incontrol.accesswidener",
+  "suggests": { "team_reborn_energy": ">=5.0.0" },
   "depends": { "fabricloader": ">=${fabric_loader_version}", "minecraft": "~${minecraft_version}", "java": ">=${java_version}", "fabric-api": ">=${fabric_api_version}" }
 }
